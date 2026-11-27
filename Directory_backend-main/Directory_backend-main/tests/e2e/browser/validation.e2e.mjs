@@ -22,6 +22,8 @@ await check("a 5-digit PIN is refused; the right one lets the owner continue", a
   const refused = (await step()) === "STEP 2 OF 5";
   await t.ev(`(() => { const el = [...document.querySelectorAll('input')].find((e) => /pin code/i.test(e.closest('label')?.innerText || '')); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '201001'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(400);
   await t.click("^Continue$", { scope: "body" }); await sleep(1500);
+  // Leaving the address step first looks up the map pin online, which can take a few seconds.
+  for (let i = 0; i < 40 && (await step()) !== "STEP 3 OF 5"; i += 1) await sleep(500);
   return refused && (await step()) === "STEP 3 OF 5";
 });
 await check("step 3: closing time earlier than opening time is refused", async () => {

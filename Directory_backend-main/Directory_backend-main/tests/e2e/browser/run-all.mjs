@@ -17,7 +17,7 @@ let failed = 0;
 for (const suite of suites) {
   fs.rmSync(SEED, { force: true });
   const api = spawn(process.execPath, ['tests/e2e/server.mjs'], { cwd: BACKEND, stdio: 'ignore', env: { ...process.env, E2E_SEED_FILE: SEED } });
-  for (let i = 0; i < 60 && !fs.existsSync(SEED); i += 1) await sleep(500);
+  for (let i = 0; i < 300 && !fs.existsSync(SEED); i += 1) await sleep(500); // a cold start of the in-memory database can take over 30 s
   if (!fs.existsSync(SEED)) { console.error('The test API did not start.'); api.kill(); process.exit(1); }
   await sleep(500);
   console.log(`\n=== ${suite} ===`);

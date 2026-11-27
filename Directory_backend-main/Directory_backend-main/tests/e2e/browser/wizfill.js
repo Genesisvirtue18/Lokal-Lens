@@ -7,7 +7,14 @@
     el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   };
   const log = [];
+  // The category is a search box: the first pass types a name, the next pass picks it from the list.
+  const picker = document.querySelector('input[aria-label="Primary category"]');
+  if (picker) {
+    const option = [...document.querySelectorAll('[role=option]')].find((o) => /^Cafes & Restaurants/.test(o.innerText.trim()));
+    if (option) { option.click(); log.push('category=picked'); } else { picker.focus(); set(picker, 'Cafes'); log.push('category=typed'); }
+  }
   for (const el of els) {
+    if (/category/i.test(el.getAttribute('aria-label') || '') && el.getAttribute('role') === 'combobox') continue;
     const first = (el.closest('label')?.innerText || '').split('\n')[0];
     const lab = (first || ((el.getAttribute('aria-label') || '') + ' ' + (el.placeholder || ''))).toLowerCase();
     let v = null;

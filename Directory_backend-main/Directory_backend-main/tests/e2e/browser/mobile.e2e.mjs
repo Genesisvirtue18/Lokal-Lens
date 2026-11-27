@@ -57,7 +57,7 @@ await check("listing page on a phone: no sideways scroll, amenities in two colum
 
 console.log("\nAdmin on a phone");
 await t.goto("/login", 3000); await t.ev("localStorage.clear(); true"); await t.goto("/login", 3000);
-await t.click("Use password instead"); await t.fill("input[type=email]", "admin@e2e.test"); await t.fill("input[autocomplete=current-password]", "Test@12345"); await t.click("^Sign in$", { nth: 1 });
+await t.waitText("Use password instead", 30000); if (!(await t.has("Use password instead"))) console.log("   login page showed:", (await t.text()).slice(0, 300), await t.ev("location.pathname")); await t.click("Use password instead"); await t.fill("input[type=email]", "admin@e2e.test"); await t.fill("input[autocomplete=current-password]", "Test@12345"); await t.click("^Sign in$", { nth: 1 });
 await t.waitText("Authenticator code", 8000); await t.fill("input[autocomplete=one-time-code]", currentTotp(S.secret)); await t.click("Verify & continue"); await t.waitText("Overview", 9000);
 for (const label of ["Overview", "Businesses", "People", "Reports", "Reviews", "Inquiries", "Categories", "Activity", "Account"]) await check(`admin tab "${label}" fits the screen`, async () => { await bottom(label, "Admin sections"); return fits(label); });
 await check("admin: open a listing, suspend it and restore it from the phone", async () => {
