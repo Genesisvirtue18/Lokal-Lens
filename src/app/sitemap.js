@@ -16,6 +16,7 @@ export default async function sitemap() {
     { url: absoluteSiteUrl("/categories"), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteSiteUrl("/offers"), changeFrequency: "daily", priority: 0.6 },
     { url: absoluteSiteUrl("/quote"), changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteSiteUrl("/contact"), changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteSiteUrl("/about"), changeFrequency: "yearly", priority: 0.3 },
     { url: absoluteSiteUrl("/privacy"), changeFrequency: "yearly", priority: 0.2 },
     { url: absoluteSiteUrl("/terms"), changeFrequency: "yearly", priority: 0.2 },

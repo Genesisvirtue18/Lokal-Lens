@@ -30,7 +30,7 @@ export default function AboutPage() {
           </div>
         ))}
         <p className="text-[15px] leading-6 text-[#4a4c55]">Read the <Link href="/terms" className="font-medium text-[#002fa7] underline">terms</Link> and the <Link href="/privacy" className="font-medium text-[#002fa7] underline">privacy policy</Link>.</p>
-        <div className="flex flex-wrap gap-3"><Button type="primary" size="s" href="/add-business">Add Your Business</Button><Button type="secondary" size="s" href="/categories">Browse categories</Button></div>
+        <div className="flex flex-wrap gap-3"><Button type="primary" size="s" href="/add-business">Add Your Business</Button><Button type="secondary" size="s" href="/categories">Browse categories</Button><Button type="secondary" size="s" href="/contact">Contact us</Button></div>
       </section>
       <SiteFooter />
     </main>

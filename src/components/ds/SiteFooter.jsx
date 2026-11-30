@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BarContainer, Logo } from "@/components/ds";
 import FooterLinks from "@/components/ds/FooterLinks";
+import { CONTACT } from "@/lib/company";
 
 // Footer: Figma "Brand, header & footer / Footer". White bar, 1px top border, 56px top padding, columns 180px wide with a 64px gap.
 const columns = [
   { title: "Explore", links: [["Explore businesses", "/directory"], ["All categories", "/categories"], ["Saved businesses", "/saved"], ["Offers near you", "/offers"], ["Get quotes", "/quote"], ["Ask Lokal", "/ask"]] },
   { title: "For businesses", links: [["Add your business", "/add-business"], ["Claim a listing", "/login"], ["Owner dashboard", "/business-owner"]] },
-  { title: "Lokal Lens", links: [["About us", "/about"], ["How it works", "/#how-it-works"], ["What “Verified” means", "/terms#verified"], ["Report a listing", "/terms#reporting"], ["Terms & contact", "/terms#contact"]] },
+  { title: "Lokal Lens", links: [["About us", "/about"], ["How it works", "/#how-it-works"], ["What “Verified” means", "/terms#verified"], ["Report a listing", "/terms#reporting"], ["Contact us", "/contact"], ["Terms", "/terms"]] },
 ];
 
 export default function SiteFooter() {
@@ -17,6 +18,11 @@ export default function SiteFooter() {
           <div className="flex w-full max-w-[360px] flex-col gap-3 lg:w-[300px] lg:shrink-0 xl:w-[360px]">
             <Link href="/" aria-label="Lokal Lens home" className="w-fit"><Logo /></Link>
             <p className="text-[14px] leading-5 text-[#4a4c55]">A directory of local businesses across India — find them, understand what they offer, and contact them directly.</p>
+            <address className="flex flex-col gap-1 text-[14px] not-italic leading-5 text-[#4a4c55]">
+              <a href={`mailto:${CONTACT.email}`} className="w-fit hover:text-[#002fa7]">{CONTACT.email}</a>
+              <a href={`tel:${CONTACT.phone}`} className="w-fit hover:text-[#002fa7]">{CONTACT.phoneText}</a>
+              <span>{CONTACT.addressText}</span>
+            </address>
           </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:flex lg:min-w-0 lg:flex-1 lg:gap-8 xl:ml-16 xl:gap-16">
             {columns.map((column) => (

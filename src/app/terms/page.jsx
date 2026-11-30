@@ -1,3 +1,4 @@
+import { CONTACT } from "@/lib/company";
 import Link from "next/link";
 import SiteHeader from "@/components/ds/SiteHeader";
 import SiteFooter from "@/components/ds/SiteFooter";
@@ -12,7 +13,7 @@ export const metadata = {
   openGraph: { type: "website", title: "Terms of Service | Lokal Lens", url: canonical, images: [absoluteSiteUrl("/opengraph-image")] },
 };
 
-const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
+const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || CONTACT.email;
 const UPDATED = "19 November 2026";
 
 // Plain-language terms. Have a lawyer review them before launch, and add your registered business name and address in the last section.
