@@ -3,9 +3,11 @@ import QRCode from 'qrcode';
 import { Check, Copy, Download, Share2 } from 'lucide-react';
 import { Button } from '@/components/ds';
 import { businessDetailPath } from '@/lib/directory-data';
+import { SITE_URL } from '@/lib/site-url';
 import { BusinessListing } from '../types';
 
-const siteOrigin = () => (process.env.NEXT_PUBLIC_SITE_URL || (typeof window === 'undefined' ? '' : window.location.origin)).replace(/\/$/, '');
+// While developing, links point at the address you are on; live links always use the main domain.
+const siteOrigin = () => (process.env.NODE_ENV === 'production' || typeof window === 'undefined' ? SITE_URL : window.location.origin);
 
 // Link, WhatsApp message and a printable QR code for a live listing.
 export function ShareListing({ business }: { business: BusinessListing }) {

@@ -34,6 +34,11 @@ const nextConfig: NextConfig = {
   // Lets a second dev server (the isolated browser-test stack) run next to the normal one without sharing build files.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // The Vercel address of this project shows the same pages. Send people and search engines to the main domain, for good.
+  // (Only this one address: other preview deployments keep working.)
+  async redirects() {
+    return [{ source: "/:path*", has: [{ type: "host", value: "local-lens-olive.vercel.app" }], destination: "https://lokallens.co/:path*", permanent: true }];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

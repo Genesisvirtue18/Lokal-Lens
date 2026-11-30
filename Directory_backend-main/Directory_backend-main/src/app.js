@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
+import { allowedOrigins } from './config/origins.js';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
@@ -19,7 +20,7 @@ export function createApp(config, { databaseState = () => mongoose.connection.re
     ? /^\d+$/.test(trustedProxy) ? Number(trustedProxy) : trustedProxy.split(',').map(value => value.trim())
     : false);
   app.use(helmet());
-  app.use(cors({ origin: [config.CLIENT_URL, config.CLIENT_URL_2].filter(Boolean), credentials: true }));
+  app.use(cors({ origin: allowedOrigins(config), credentials: true }));
   // Omit URLs, queries, headers and bodies to avoid recording future auth tokens or PII.
   if (logging) app.use(morgan(':method :status :res[content-length] - :response-time ms'));
   app.use('/api/v1', rateLimit({

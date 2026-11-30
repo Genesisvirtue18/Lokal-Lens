@@ -68,7 +68,7 @@ Sign in at `/login` → "Use password instead". Admin page: `/admin`.
 - After deploying this version everyone is signed out once (the sign-in storage changed).
 
 ## Search engines (SEO), after you go live
-1. Set `NEXT_PUBLIC_SITE_URL` on Vercel to the **final public address** (for example `https://lokallens.in`, no slash at the end). Canonical links, the sitemap and share previews are built from it. Redeploy after changing it.
+1. The main domain is **https://lokallens.co**. Set `NEXT_PUBLIC_SITE_URL` to it on Vercel (a live build falls back to it if the value is missing or a `.vercel.app` address), and set `CLIENT_URL=https://lokallens.co` on Render so sign-in, forms and email links use it. The old Vercel address redirects to the main domain (`next.config.ts`).
 2. Pick one address (with or without `www`) and make the other forward to it in Vercel → Domains. Two live copies of the site split your ranking.
 3. In **Google Search Console**: add the property, verify it (the HTML file in `public/` already does this for the current site, or set `GOOGLE_SITE_VERIFICATION` on Vercel), then submit `https://<your site>/sitemap.xml`.
 4. In **Bing Webmaster Tools**: import the site from Search Console and submit the same sitemap.

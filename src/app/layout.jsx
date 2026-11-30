@@ -3,6 +3,7 @@ import "./globals.css";
 import LocationPermissionOnEntry from "@/components/LocationPermissionOnEntry";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import NavigationProgress from "@/components/NavigationProgress";
+import { SITE_URL } from "@/lib/site-url";
 
 // Fonts from the Lokal Lens Figma foundations: Poppins (headings/UI), DM Sans (body), DM Mono (labels), Newsreader Italic (editorial).
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins", display: "swap" });
@@ -10,12 +11,11 @@ const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans", display
 const dmMono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-dm-mono", display: "swap" });
 const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-newsreader", display: "swap", axes: ["opsz"] });
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 export const viewport = { themeColor: "#002fa7", width: "device-width", initialScale: 1 };
 
 export const metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: "Lokal Lens | Find Trusted Local Businesses Near You",
   description: "Search local businesses across India by category and city. Compare verified listings, phone numbers, photos, hours and reviews on Lokal Lens.",
   applicationName: "Lokal Lens",
