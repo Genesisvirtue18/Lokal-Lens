@@ -19,7 +19,9 @@ export async function generateMetadata({ params, searchParams }) {
   const { items = [] } = await getCategories({ limit: 100 });
   const category = items.find((item) => item.slug === termSlug);
   const categoryName = category?.name || displayWords(term);
-  const cityName = displayWords(city);
+  // The city's real spelling (Göteborg, not "Goteborg") comes from its listings; the address only has the plain-letter form.
+  const { items: pairs = [] } = await getCityCategories();
+  const cityName = groupByCity(pairs).get(String(city).toLowerCase())?.name || displayWords(city);
   const title = pageTitle(`${categoryName} in ${cityName}`);
   const description = `Find ${categoryName.toLowerCase()} in ${cityName}. Compare local listings with phone numbers, addresses, photos and opening hours on Lokal Lens.`;
   return {
@@ -48,5 +50,5 @@ export default async function SeoDirectoryRoute({ params, searchParams }) {
   if (!pair) notFound();
   const canonical = categoryListingPath(cityEntry.name, { slug: pair.categorySlug, _id: pair.categoryId });
   if (decodeURIComponent(canonical).toLowerCase() !== decodeURIComponent(`/${city}/${term}/${entry}`).toLowerCase()) permanentRedirect(canonical);
-  return <DirectoryPage searchParams={searchParams} routeCity={city} routeCategory={termSlug} />;
+  return <DirectoryPage searchParams={searchParams} routeCity={city} routeCityName={cityEntry.name} routeCategory={termSlug} />;
 }

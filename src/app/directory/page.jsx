@@ -53,10 +53,11 @@ function Option({ type = "checkbox", disabled, children, ...props }) {
 
 const displayCity = (value = "") => String(value).replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export default async function DirectoryPage({ searchParams, routeCity, routeCategory }) {
+export default async function DirectoryPage({ searchParams, routeCity, routeCityName, routeCategory }) {
   const rawParams = await searchParams;
   const params = Object.fromEntries(Object.entries(rawParams || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value]));
-  const cityName = routeCity ? displayCity(routeCity.replace(/-/g, " ")) : params?.city;
+  // Listings are filtered by the city's real spelling; rebuilding it from the address would lose letters like ö.
+  const cityName = routeCity ? routeCityName || displayCity(routeCity.replace(/-/g, " ")) : params?.city;
   const categorySlug = routeCategory || params?.category;
   const page = Math.max(1, Number(params?.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(params?.limit) || 24));

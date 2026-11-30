@@ -5,7 +5,7 @@ import { groupByCity } from "@/lib/seo";
 
 // One URL per business, one landing page per city + category pair that has listings, and one hub page per city.
 // A single sitemap holds up to 50,000 URLs. Past that, split it with generateSitemaps (see Next.js docs) and list the parts in robots.txt.
-export const revalidate = 3600;
+export const revalidate = 600; // new city and category pages show up within ten minutes, like the pages themselves
 const PAGE_SIZE = 100;
 const MAX_PAGES = 450;
 
