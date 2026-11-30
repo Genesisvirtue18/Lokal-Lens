@@ -44,3 +44,9 @@ section[id] { scroll-margin-top: var(--sticky-offset, 150px); }
 @keyframes loader-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @keyframes loader-dot { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-6px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { [style*="loader-"] { animation-duration: 3s !important; } }
+
+/* Categories page: every card the same height while closed; once one is opened, rows size themselves again. */
+@media (min-width: 768px) {
+  .category-grid { grid-auto-rows: 1fr; }
+  .category-grid:has(details[open]) { grid-auto-rows: auto; }
+}

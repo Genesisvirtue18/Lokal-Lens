@@ -12,7 +12,8 @@ export const metadata = { title: "All Business Categories | Lokal Lens", descrip
 const idOf = (value) => String(typeof value === "object" ? value?._id || value?.id || "" : value || "");
 // How many subcategories a card shows before "Show all". The rest stay in the page (search engines still see their links).
 const FIRST = 8;
-const chip = "inline-flex min-h-10 items-center rounded-full border border-[#dcdbd5] bg-white px-3.5 py-1.5 font-display text-[14px] font-medium leading-5 transition-colors hover:border-[#002fa7] hover:text-[#002fa7]";
+// Two equal columns, so every card is the same height whatever the names are.
+const chip = "flex min-h-12 items-center justify-center rounded-[12px] border border-[#dcdbd5] bg-white px-3 py-1.5 text-center font-display text-[13px] font-medium leading-[18px] transition-colors hover:border-[#002fa7] hover:text-[#002fa7]";
 
 export default async function CategoriesPage({ searchParams }) {
   const params = await searchParams;
@@ -56,7 +57,7 @@ export default async function CategoriesPage({ searchParams }) {
       )}
 
       <section className="mx-auto max-w-[1440px] px-4 pb-20 pt-4 md:px-8 lg:px-[72px]">
-        <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="category-grid grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((category) => {
             const shown = term ? category.children : category.children.slice(0, FIRST);
             const rest = term ? [] : category.children.slice(FIRST);
@@ -66,17 +67,17 @@ export default async function CategoriesPage({ searchParams }) {
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#f1f1ee] text-[#002fa7]"><CategoryIcon icon={category.icon} name={category.name} size={22} /></span>
                   <h2 className="font-display text-[18px] font-semibold leading-[26px] tracking-[-0.0111em]">{category.name}</h2>
                 </Link>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {shown.map((child) => <Link key={idOf(child)} href={link(child)} className={chip}>{child.name}</Link>)}
                   {!category.children.length && <Link href={link(category)} className={chip}>Browse {category.name}</Link>}
                 </div>
                 {rest.length > 0 && (
-                  <details className="group">
+                  <details className="group mt-auto">
                     <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1 font-display text-[14px] font-medium text-[#002fa7] hover:underline">
                       <span className="group-open:hidden">Show all {category.children.length}</span><span className="hidden group-open:inline">Show fewer</span>
                       <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden="true" />
                     </summary>
-                    <div className="mt-3 flex flex-wrap gap-2">{rest.map((child) => <Link key={idOf(child)} href={link(child)} className={chip}>{child.name}</Link>)}</div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">{rest.map((child) => <Link key={idOf(child)} href={link(child)} className={chip}>{child.name}</Link>)}</div>
                   </details>
                 )}
               </article>
