@@ -77,7 +77,7 @@ export default async function Home({ searchParams }) {
   const tabs = categories.slice(0, 4);
   const activeTab = tabs.find((category) => (category.slug || category.name) === requestedCategory);
   const featured = (activeTab ? businesses.filter((business) => String(business.category || "").toLowerCase() === activeTab.name.toLowerCase()) : businesses).slice(0, 8);
-  const areas = (homeCity ? cities : cities).slice(0, 6);
+  const areas = cities.slice(0, 8); // two full rows of four
   const popularTerms = [...new Set(businesses.flatMap((business) => business.services || []).filter(Boolean))].slice(0, 5);
   const neighbourhoods = [...new Set(businesses.map((business) => business.address?.locality).filter(Boolean))].slice(0, 10);
   const galleryCards = businesses.filter((business) => business.image).slice(0, 2);
