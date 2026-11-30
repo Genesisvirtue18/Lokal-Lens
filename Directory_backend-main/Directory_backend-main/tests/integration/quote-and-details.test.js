@@ -11,6 +11,7 @@ import { Business } from '../../src/models/Business.js';
 import { Lead } from '../../src/models/Lead.js';
 import { mergeCategories } from '../../scripts/lib/merge.js';
 import { applySubcategories, readCsv } from '../../scripts/lib/applySubcategories.js';
+import { importGoogleData } from '../../scripts/lib/googleImport.js';
 
 const config = { NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', CLOUDINARY_CLOUD_NAME: 'demo-cloud', JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), JWT_ACCESS_EXPIRES_IN: '15m', JWT_REFRESH_EXPIRES_IN: '7d' };
 const tokenFor = (user) => jwt.sign({ sub: String(user._id) }, config.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -153,6 +154,38 @@ test('the review sheet sets approved subcategories and services without removing
     assert.deepEqual(after.services, ['Own service', 'Root canal treatment']);
     assert.equal(String((await Business.findById(left._id).lean()).category), String(shopping._id));
     assert.equal((await applySubcategories(rows, { apply: true })).unchanged, 1, 'safe to run twice');
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('the Google import adds subcategories, additional categories and services without creating listings', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('google'));
+    const health = await Category.create({ name: 'Healthcare', slug: 'healthcare' });
+    const beauty = await Category.create({ name: 'Beauty & Wellness', slug: 'beauty-wellness' });
+    const dentists = await Category.create({ name: 'Dentists', slug: 'dentists', parentCategory: health._id, services: ['Dental check-up'] });
+    const salons = await Category.create({ name: 'Salons', slug: 'salons', parentCategory: beauty._id });
+    const listing = await Business.create({ name: 'Smile', slug: 'smile', category: health._id, services: ['Teeth cleaning'], serviceItems: [{ name: 'Teeth cleaning', priceFrom: 500 }], description: 'Clinic.', phone: '9876543210', address: { addressLine1: '1 Road', city: 'Noida', state: 'Uttar Pradesh' }, location: { type: 'Point', coordinates: [77.3, 28.6] }, listingStatus: 'published' });
+    const plan = {
+      categories: [{ category: 'healthcare', name: 'Endodontists', new: true, services: ['Root canals'] }, { category: 'healthcare', name: 'Dentists', new: false, services: ['Veneers'] }],
+      listings: [{ id: String(listing._id), name: 'Smile', category: 'healthcare', subcategories: ['Dentists', 'Endodontists'], additional: [{ category: 'beauty-wellness', name: 'Salons' }], services: ['Root canals', 'teeth cleaning'] }, { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Gone', category: 'healthcare' }],
+    };
+    assert.deepEqual(await importGoogleData(plan), { categoriesCreated: 1, updated: 1, moved: 0, servicesAdded: 1, unchanged: 0, problems: 1 });
+    assert.equal(await Category.countDocuments(), 4, 'a preview creates nothing');
+    await importGoogleData(plan, { apply: true });
+    const after = await Business.findById(listing._id).lean();
+    const endo = await Category.findOne({ name: 'Endodontists' }).lean();
+    assert.deepEqual(after.subcategories.map(String).sort(), [String(dentists._id), String(endo._id)].sort());
+    assert.deepEqual(after.secondaryCategories.map(String), [String(salons._id)]);
+    assert.deepEqual(after.services, ['Teeth cleaning', 'Root canals']);
+    assert.deepEqual(after.serviceItems.map((item) => item.name), ['Teeth cleaning', 'Root canals']);
+    assert.deepEqual((await Category.findById(dentists._id).lean()).services, ['Dental check-up', 'Veneers']);
+    const again = await importGoogleData(plan, { apply: true });
+    assert.equal(again.categoriesCreated, 0); assert.equal(again.unchanged, 1);
+    assert.equal(await Business.countDocuments(), 1);
   } finally {
     await disconnectDatabase();
     await mongo.stop();
