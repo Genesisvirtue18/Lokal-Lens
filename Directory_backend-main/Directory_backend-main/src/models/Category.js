@@ -25,6 +25,8 @@ const categorySchema = new mongoose.Schema({
   fields: [fieldSchema],
   businessCount: { type: Number, default: 0, min: 0 },
   isActive: { type: Boolean, default: true },
+  // Set when this category was folded into another one (it is then inactive); its old address follows it.
+  mergedInto: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
   displayOrder: { type: Number, default: 0, min: 0, validate: Number.isInteger },
 }, { timestamps: true });
 categorySchema.index({ parentCategory: 1 });

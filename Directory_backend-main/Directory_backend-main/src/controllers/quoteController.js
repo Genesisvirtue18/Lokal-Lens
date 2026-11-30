@@ -3,6 +3,7 @@
 import mongoose from 'mongoose';
 import { Business } from '../models/Business.js';
 import { Category } from '../models/Category.js';
+import { findCategoryBySlug } from '../services/categoryLookup.js';
 import { Lead } from '../models/Lead.js';
 import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
@@ -10,7 +11,9 @@ import { sendSuccess } from '../utils/response.js';
 export const QUOTE_LIMIT = 5;
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const findCategory = async (idOrSlug) => Category.findOne({ ...(mongoose.isValidObjectId(idOrSlug) ? { _id: idOrSlug } : { slug: idOrSlug }), isActive: true }).select('name slug').lean();
+const findCategory = async (idOrSlug) => (mongoose.isValidObjectId(idOrSlug)
+  ? Category.findOne({ _id: idOrSlug, isActive: true }).select('name slug').lean()
+  : findCategoryBySlug(idOrSlug, '_id name slug'));
 
 /**
  * Published businesses in the city and category that can actually receive an inquiry: they need an active owner account,

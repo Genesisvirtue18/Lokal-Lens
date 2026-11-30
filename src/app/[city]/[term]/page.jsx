@@ -13,7 +13,7 @@ export default async function CityCategoryRedirect({ params }) {
   const { items = [] } = await getCityCategories();
   const city = groupByCity(items).get(String(citySlug).toLowerCase());
   const wanted = decodeURIComponent(String(term)).toLowerCase();
-  const match = city?.categories.find((item) => String(item.categorySlug).toLowerCase() === wanted);
+  const match = city?.all.find((item) => String(item.categorySlug).toLowerCase() === wanted);
   if (!city || !match) notFound();
   permanentRedirect(categoryListingPath(city.name, { slug: match.categorySlug, _id: match.categoryId }));
 }

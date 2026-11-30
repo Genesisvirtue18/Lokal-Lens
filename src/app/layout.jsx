@@ -4,6 +4,9 @@ import LocationPermissionOnEntry from "@/components/LocationPermissionOnEntry";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import NavigationProgress from "@/components/NavigationProgress";
 import { SITE_URL } from "@/lib/site-url";
+import { getCityCategories } from "@/lib/api";
+import { footerLinks } from "@/lib/footer-links";
+import { FooterDataProvider } from "@/components/ds/FooterData";
 
 // Fonts from the Lokal Lens Figma foundations: Poppins (headings/UI), DM Sans (body), DM Mono (labels), Newsreader Italic (editorial).
 const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-poppins", display: "swap" });
@@ -27,7 +30,8 @@ export const metadata = {
   robots: { index: true, follow: true },
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const { items: cityCategories = [] } = await getCityCategories();
   return (
     <html
       lang="en-IN"
@@ -42,7 +46,7 @@ export default function RootLayout({ children }) {
         <ConfirmProvider>
           <NavigationProgress />
           <LocationPermissionOnEntry />
-          {children}
+          <FooterDataProvider value={footerLinks(cityCategories)}>{children}</FooterDataProvider>
         </ConfirmProvider>
       </body>
     </html>

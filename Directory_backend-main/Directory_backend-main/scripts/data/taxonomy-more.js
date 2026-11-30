@@ -15,9 +15,6 @@ Burger joints: Burgers|Fries|Combo meals
 Momo and Chinese stalls: Momos|Chowmein|Spring rolls
 Street food stalls: Chaat|Golgappe|Tikki
 Tea stalls: Tea|Snacks|Bun maska
-Coffee shops: Espresso|Cold coffee|Sandwiches
-Juice bars: Fresh juice|Smoothies|Fruit bowls
-Ice cream parlours: Scoops|Sundaes|Party packs
 Cake shops: Birthday cakes|Photo cakes|Midnight delivery
 Cloud kitchens: Online orders|Home delivery|Meal boxes
 Tiffin services: Monthly tiffin|Home-style food|Office delivery
@@ -27,7 +24,6 @@ Lounges: Hookah lounge|Private seating|DJ nights
 Buffet restaurants: Lunch buffet|Dinner buffet|Group booking
 Healthy food outlets: Salads|Diet meals|Protein bowls
 Paratha shops: Stuffed parathas|Lassi|Breakfast
-Sweet and namkeen makers: Bulk sweets|Wedding boxes|Namkeen
 `,
   healthcare: `
 General physicians: Fever|Infection|Health advice
@@ -67,14 +63,12 @@ Blood banks: Blood units|Blood donation
 Ambulance services: Emergency ambulance|ICU ambulance|Outstation ambulance
 Nursing care at home: Home nurse|Elder care|Injection and dressing
 Radiology centres: CT scan|MRI|X-ray
-Pathology labs: Blood tests|Urine tests|Home collection
 Medical equipment dealers: Wheelchairs|Oxygen concentrator|Equipment on rent
 Hearing aid centres: Hearing test|Hearing aids
 Rehabilitation centres: De-addiction|Physical rehabilitation
 Acupuncture and alternative therapy: Acupuncture|Cupping|Naturopathy
 `,
   education: `
-Pre-schools: Play group|Nursery|Activity learning
 Primary schools: Admission|Transport|Activities
 Senior secondary schools: Science stream|Commerce stream|Arts stream
 International schools: IB programme|Cambridge programme|Boarding
@@ -111,7 +105,6 @@ Robotics and coding for kids: Coding|Robotics|STEM kits
 Book shops: School books|Competitive exam books|Stationery
 `,
   'home-services': `
-AC repair services: AC service|Gas filling|Installation
 Refrigerator repair: Cooling problem|Compressor repair
 Washing machine repair: Drum repair|Motor repair
 TV repair: LED repair|Wall mounting
@@ -158,19 +151,11 @@ Home salon services: Salon at home|Party packages
 Cosmetic shops: Cosmetics|Skin care products
 `,
   automotive: `
-Car repair workshops: Servicing|Repairs|Diagnostics
-Multi brand car service: All brands|Insurance claims
-Two-wheeler repair shops: Service|Repairs
 Electric vehicle service: EV repair|Battery check
-Car dealers: New cars|Booking|Finance
 Used car dealers: Sell your car|Used cars|RC transfer
-Bike dealers: New bikes|Exchange
 Commercial vehicle dealers: Trucks|Pickup vans
 Tractor dealers and service: Tractors|Spare parts
-Tyre shops: New tyres|Puncture repair|Alignment
-Battery dealers: Car battery|Bike battery|Inverter battery
 Car AC specialists: AC gas|Compressor repair
-Car accessories shops: Seat covers|Music system|Lights
 Windshield and glass repair: Glass replacement|Crack repair
 Pollution check centres: PUC certificate
 Petrol pumps: Petrol|Diesel|Air filling
@@ -180,7 +165,6 @@ Vehicle insurance and RTO agents: Insurance renewal|RC transfer|Licence help
 Cycle shops: New cycles|Cycle repair
 `,
   shopping: `
-Supermarkets: Groceries|Household items
 Kirana stores: Daily needs|Home delivery
 Fruit and vegetable shops: Fresh vegetables|Fruits
 Dairy and milk shops: Milk|Paneer|Curd
@@ -196,7 +180,6 @@ Bag and luggage shops: Bags|Suitcases
 Watch showrooms: Watches|Straps
 Artificial jewellery shops: Fashion jewellery|Bridal sets
 Electronics showrooms: TV|Refrigerator|AC
-Mobile shops: Smartphones|Accessories|Exchange
 Computer shops: Laptops|Desktops|Accessories
 Camera shops: Cameras|Lenses
 Kitchenware shops: Utensils|Appliances
@@ -216,10 +199,8 @@ Liquor stores: Licensed retail
 Medical and surgical stores: Surgical items|Health devices
 `,
   'professional-services': `
-Chartered accountants: Audit|Tax planning|Accounting
 GST consultants: GST registration|Return filing
 Company secretaries: Compliance|Company filing
-Advocates: Legal advice|Court cases
 Notary services: Notary|Affidavit
 Document writers and registry: Registry help|Rent agreement
 Government work agents: PAN card|Passport|Aadhaar help
@@ -234,8 +215,6 @@ Advertising agencies: Outdoor ads|Print ads|Branding
 Graphic designers: Logo design|Brochure design
 SEO agencies: Search optimisation|Local SEO
 Social media agencies: Page management|Paid ads
-Website designers: Business website|Online store
-Software companies: Custom software|Mobile apps
 IT support and networking: Computer AMC|Network setup
 Video production: Corporate video|Reels editing
 Packaging and design services: Package design
@@ -291,7 +270,6 @@ Auto and e-rickshaw services: Local rides|School rides
 School van services: Daily pickup
 Truck and tempo transport: Goods transport|Loading
 Packers and logistics companies: Relocation|Warehousing
-Courier services: Parcel|Document courier
 Bike rentals: Daily rental|Monthly rental
 Bus ticket agents: Bus booking
 Money exchange: Foreign currency|Travel card
@@ -316,10 +294,6 @@ Recovery and collection services: Collection support
 Ladies tailors: Blouse|Suit|Lehenga
 Gents tailors: Shirt|Trouser|Suit
 Embroidery work: Hand work|Machine embroidery
-Dry cleaners: Dry cleaning|Shoe cleaning
-Laundry services: Wash and fold|Ironing
-Mobile repair shops: Screen|Battery|Charging port
-Laptop repair shops: Motherboard|Screen|Keyboard
 Printer and cartridge service: Cartridge refill|Printer repair
 CCTV repair: Camera repair|DVR setup
 Furniture repair: Sofa repair|Polishing
@@ -327,10 +301,7 @@ Leather and bag repair: Bag stitching|Zip repair
 Musical instrument repair: Tuning|Repair
 `,
   pets: `
-Pet food stores: Dog food|Cat food
 Pet clinics: Consultation|Vaccination|Grooming
-Pet grooming salons: Bath|Trim|Nail cutting
-Pet boarding: Day care|Overnight stay
 Dog trainers: Obedience training|Puppy training
 Aquarium shops: Fish tanks|Fish food
 Bird shops: Cages|Bird food
@@ -374,7 +345,6 @@ Old age homes: Stay|Care
 Orphanages: Child care|Donations
 Community halls: Hall booking|Social events
 Clubs and associations: Membership|Events
-Study libraries: Reading seats|Wi-Fi
 Charitable trusts: Health camps|Education help
 Government offices: Public services
 Public utilities: Information|Complaints

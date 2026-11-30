@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { CategoryIcon } from "@/lib/category-icons";
 import { ChevronDown, Search } from "lucide-react";
-import { getCategories, getBusinessCities } from "@/lib/api";
-import { toSeoSlug } from "@/lib/directory-data";
+import { getCategories, getBusinessCities, getCityCategories } from "@/lib/api";
+import { categoryListingPath, toSeoSlug } from "@/lib/directory-data";
 import SiteHeader from "@/components/ds/SiteHeader";
 import SiteFooter from "@/components/ds/SiteFooter";
 import { Eyebrow, cx, fieldClass, labelClass } from "@/components/ds";
@@ -32,7 +32,10 @@ export default async function CategoriesPage({ searchParams }) {
   const requestedCity = String(params?.city || "");
   const cityName = cityNames.find((name) => name.toLowerCase() === requestedCity.toLowerCase()) || "";
   const cityQuery = cityName ? `&city=${encodeURIComponent(cityName)}` : "";
-  const link = (category) => `/directory?category=${encodeURIComponent(category.slug || category.name)}${cityQuery}`;
+  const cityPairs = cityName ? ((await getCityCategories()).items || []).filter((pair) => pair.city.toLowerCase() === cityName.toLowerCase()) : [];
+  const link = (category) => (cityPairs.some((pair) => pair.categorySlug === category.slug)
+    ? categoryListingPath(cityName, category)
+    : `/directory?category=${encodeURIComponent(category.slug || category.name)}${cityQuery}`);
 
   return (
     <main className="min-h-screen bg-[#f1f1ee] text-[#101115]">

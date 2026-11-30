@@ -205,7 +205,7 @@ export default async function Home({ searchParams }) {
               const count = cityItems.find((item) => typeof item !== "string" && item.name === city)?.count;
               return (
                 <Link key={city} href={`/${toSeoSlug(city)}`} className="group relative block h-[170px] w-full overflow-hidden rounded-[16px] bg-[#1c2a52]">
-                  {image && <Image src={image} alt="" fill unoptimized sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-[1.04]" />}
+                  {image && <Image src={image} alt={`Businesses in ${city.split(",")[0]}`} fill unoptimized sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-500 group-hover:scale-[1.04]" />}
                   <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10 text-white">
                     <span className="min-w-0">
                       <span className="block truncate font-display text-[18px] font-semibold leading-6">{city.split(",")[0]}</span>

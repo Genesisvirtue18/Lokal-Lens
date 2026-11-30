@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getBusinessCities, getBusinesses, getCityCategories } from "@/lib/api";
 import { absoluteSiteUrl } from "@/lib/business-schema";
-import { buildCollectionJsonLd, cityParagraphs, groupByCity, snippet } from "@/lib/seo";
+import { buildCollectionJsonLd, cityParagraphs, groupByCity, pageTitle, snippet } from "@/lib/seo";
 import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
 import { CategoryIcon } from "@/lib/category-icons";
 import SiteHeader from "@/components/ds/SiteHeader";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }) {
   const city = await loadCity(slug);
   if (!city) return { title: "Page not found | Lokal Lens", robots: { index: false, follow: false } };
   const top = city.categories.slice(0, 3).map((item) => item.categoryName).join(", ");
-  const title = `Local Businesses in ${city.name} – ${top} & More | Lokal Lens`;
+  const title = pageTitle(`Local Businesses in ${city.name}`);
   const description = snippet(`Find trusted local businesses in ${city.name}: ${top} and more. Compare ${city.total} listings with phone numbers, addresses, opening hours, photos and reviews.`);
   const canonical = absoluteSiteUrl(`/${city.slug}`);
   return { title, description, alternates: { canonical }, openGraph: { type: "website", title, description, url: canonical, images: [absoluteSiteUrl("/opengraph-image")] }, twitter: { card: "summary_large_image", title, description, images: [absoluteSiteUrl("/opengraph-image")] } };
@@ -73,6 +73,15 @@ export default async function CityPage({ params }) {
             ))}
           </ul>
         </section>
+
+        {city.subcategories.length > 0 && (
+          <section aria-labelledby="city-popular" className="flex flex-col gap-4">
+            <h2 id="city-popular" className="text-[24px] font-semibold leading-8 tracking-[-0.0208em]">Popular in {city.name}</h2>
+            <ul className="flex flex-wrap gap-2">
+              {city.subcategories.slice(0, 40).map((item) => <li key={item.categoryId}><Link href={categoryListingPath(city.name, { slug: item.categorySlug, _id: item.categoryId })} className="inline-flex min-h-10 items-center rounded-full border border-[#dcdbd5] bg-white px-4 font-display text-[14px] font-medium hover:border-[#002fa7] hover:text-[#002fa7]">{item.categoryName} in {city.name}</Link></li>)}
+            </ul>
+          </section>
+        )}
 
         {about.length > 0 && (
           <section aria-labelledby="city-about" className="flex max-w-[860px] flex-col gap-3">

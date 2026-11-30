@@ -4,6 +4,7 @@ import SiteHeader from "@/components/ds/SiteHeader";
 export const metadata = {
   title: "Privacy Policy | Lokal Lens",
   description: "Learn how Lokal Lens collects, uses, and protects personal information.",
+  alternates: { canonical: "/privacy" },
 };
 
 const sections = [

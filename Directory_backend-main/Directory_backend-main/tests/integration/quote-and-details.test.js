@@ -9,6 +9,8 @@ import { User } from '../../src/models/User.js';
 import { Category } from '../../src/models/Category.js';
 import { Business } from '../../src/models/Business.js';
 import { Lead } from '../../src/models/Lead.js';
+import { mergeCategories } from '../../scripts/lib/merge.js';
+import { applySubcategories, readCsv } from '../../scripts/lib/applySubcategories.js';
 
 const config = { NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', CLOUDINARY_CLOUD_NAME: 'demo-cloud', JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), JWT_ACCESS_EXPIRES_IN: '15m', JWT_REFRESH_EXPIRES_IN: '7d' };
 const tokenFor = (user) => jwt.sign({ sub: String(user._id) }, config.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -91,6 +93,66 @@ test('quote requests, category details, review photos and subcategory filtering'
     const reviews = (await request(app).get(api(`/businesses/${mine._id}/reviews`)).expect(200)).body.data.items;
     assert.deepEqual(reviews[0].photos, [ours]);
     await request(app).post(api('/reviews/photos')).expect(401);
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('merged categories keep their old address and subcategories get city pages', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('merge'));
+    const root = await Category.create({ name: 'Professional Services', slug: 'professional-services' });
+    const lawyers = await Category.create({ name: 'Lawyers', slug: 'lawyers', parentCategory: root._id, services: ['Legal advice'] });
+    const advocates = await Category.create({ name: 'Advocates', slug: 'advocates', parentCategory: root._id, services: ['Court cases', 'legal advice'] });
+    const business = await Business.create({ name: 'City Law Office', slug: 'city-law-office', category: root._id, subcategories: [advocates._id], services: ['Court cases'], description: 'Law office.', phone: '9876543210', address: { addressLine1: '1 Road', city: 'Noida', state: 'Uttar Pradesh' }, location: { type: 'Point', coordinates: [77.3, 28.6] }, listingStatus: 'published' });
+    const plan = [['professional-services', 'Lawyers', ['Advocates']]];
+    assert.deepEqual(await mergeCategories(plan), { merged: 1, moved: 1, skipped: 0 });
+    assert.equal((await Category.findById(advocates._id)).isActive, true, 'a preview changes nothing');
+    await mergeCategories(plan, { apply: true });
+    assert.deepEqual(await mergeCategories(plan, { apply: true }), { merged: 0, moved: 0, skipped: 1 }, 'safe to run twice');
+    const kept = await Category.findById(lawyers._id).lean();
+    assert.deepEqual(kept.services, ['Legal advice', 'Court cases']);
+    assert.ok(kept.keywords.includes('Advocates'));
+    assert.deepEqual((await Business.findById(business._id).lean()).subcategories.map(String), [String(lawyers._id)]);
+
+    const app = createApp(config, { logging: false, rateLimitMax: 100000 });
+    for (const query of ['category=lawyers', 'category=advocates', 'q=advocates']) {
+      assert.equal((await request(app).get(`/api/v1/businesses?${query}`).expect(200)).body.data.pagination.totalItems, 1, query);
+    }
+    const tree = (await request(app).get('/api/v1/categories/tree').expect(200)).body.data.items;
+    assert.deepEqual(tree[0].children.map((child) => child.slug), ['lawyers']);
+    const pairs = (await request(app).get('/api/v1/locations/city-categories').expect(200)).body.data.items;
+    assert.deepEqual(pairs.map((pair) => [pair.categorySlug, pair.count, Boolean(pair.parentId)]).sort(), [['lawyers', 1, true], ['professional-services', 1, false]]);
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('the review sheet sets approved subcategories and services without removing anything', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('sheet'));
+    const shopping = await Category.create({ name: 'Shopping', slug: 'shopping' });
+    const health = await Category.create({ name: 'Healthcare', slug: 'healthcare' });
+    const dentists = await Category.create({ name: 'Dentists', slug: 'dentists', parentCategory: health._id });
+    const base = { description: 'Clinic.', phone: '9876543210', address: { addressLine1: '1 Road', city: 'Noida', state: 'Uttar Pradesh' }, location: { type: 'Point', coordinates: [77.3, 28.6] }, listingStatus: 'published' };
+    const wrong = await Business.create({ ...base, name: 'Smile, "Care"', slug: 'smile', category: shopping._id, services: ['Own service'] });
+    const left = await Business.create({ ...base, name: 'Left Alone', slug: 'left', category: shopping._id });
+    const sheet = `\uFEFFid,name,new_category,subcategories,services,approve\r\n${wrong._id},"Smile, ""Care""",healthcare,Dentists,Root canal treatment|own service,yes\r\n${left._id},Left Alone,healthcare,Dentists,,no\r\n${left._id},Left Alone,healthcare,Unknown,,yes\r\n`;
+    const rows = readCsv(sheet);
+    assert.equal(rows[0].name, 'Smile, "Care"');
+    assert.deepEqual(await applySubcategories(rows), { updated: 1, moved: 1, unchanged: 0, skipped: 1, problems: 1 });
+    assert.equal(String((await Business.findById(wrong._id).lean()).category), String(shopping._id), 'a preview changes nothing');
+    await applySubcategories(rows, { apply: true });
+    const after = await Business.findById(wrong._id).lean();
+    assert.equal(String(after.category), String(health._id));
+    assert.deepEqual(after.subcategories.map(String), [String(dentists._id)]);
+    assert.deepEqual(after.services, ['Own service', 'Root canal treatment']);
+    assert.equal(String((await Business.findById(left._id).lean()).category), String(shopping._id));
+    assert.equal((await applySubcategories(rows, { apply: true })).unchanged, 1, 'safe to run twice');
   } finally {
     await disconnectDatabase();
     await mongo.stop();

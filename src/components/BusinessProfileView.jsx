@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight, Globe, MessageCircle, Navigation, Sparkles, ImageIcon, MapPin, Phone } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
+import { businessDetailPath, categoryListingPath, toSeoSlug } from "@/lib/directory-data";
 import { buildBusinessJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, jsonLdString } from "@/lib/business-schema";
 import { openStatus } from "@/lib/open-status";
 import BusinessServices from "@/components/BusinessServices";
@@ -110,7 +110,11 @@ export default function BusinessProfileView({ business, related = [], preview = 
   const languages = business.languages || [];
   const serviceAreas = business.serviceAreas || [];
   const cityQuery = business.address?.city ? `&city=${encodeURIComponent(business.address.city)}` : "";
-  const breadcrumbs = [{label:"Home",href:"/"},business.address?.city&&{label:business.address.city,href:`/directory?city=${encodeURIComponent(business.address.city)}`},{label:categoryName,href:`/directory?category=${encodeURIComponent(categorySlug)}`},{label:business.name}].filter(Boolean);
+  // The trail leads to the real city pages: Home > City > category > subcategory > this business.
+  const city = business.address?.city;
+  const subcategory = (business.subcategories || []).find((item) => item?._id && item.slug && item.name);
+  const categoryHref = (item) => (city && item?._id ? categoryListingPath(city, item) : `/directory?category=${encodeURIComponent(item?.slug || categorySlug)}`);
+  const breadcrumbs = [{ label: "Home", href: "/" }, city && { label: city, href: `/${toSeoSlug(city)}` }, { label: categoryName, href: categoryHref(business.category) }, subcategory && { label: subcategory.name, href: categoryHref(subcategory) }, { label: business.name }].filter(Boolean);
 
   const status = openStatus(business);
   const openBadge = status.tone === "open" ? { tone: "open", text: status.until ? `Open · until ${status.until}` : "Open now" } : status.tone === "closed" ? { tone: "closed", text: status.label } : null;
@@ -134,7 +138,7 @@ export default function BusinessProfileView({ business, related = [], preview = 
   return (
     <main className="min-h-screen bg-[#f1f1ee] pb-20 text-[#101115] lg:pb-0">
       {!preview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(businessSchema) }} />}
-      {!preview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(buildBreadcrumbJsonLd([{ name: "Home", path: "/" }, ...(business.address?.city ? [{ name: business.address.city, path: `/directory?city=${encodeURIComponent(business.address.city)}` }] : []), { name: categoryName, path: business.category?._id ? categoryListingPath(business.address?.city, business.category) : `/directory?category=${encodeURIComponent(categorySlug)}` }, { name: business.name }])) }} />}
+      {!preview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(buildBreadcrumbJsonLd(breadcrumbs.map((crumb) => ({ name: crumb.label, path: crumb.href })))) }} />}
       {!preview && buildFaqJsonLd(business.faqs) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(buildFaqJsonLd(business.faqs)) }} />}
       <SiteHeader variant="compact" active="explore" cities={[]} city={business.address?.city || ""} cityBasePath="/directory" query={categoryName} />
       {preview && <div className="sticky top-16 z-30 border-b border-[#101115] bg-[#101115] px-4 py-2.5 text-center text-[14px] leading-5 text-white lg:top-[76px]"><strong className="font-semibold">Preview</strong> — this is how customers see your listing. Only you can see this page{business.listingStatus && business.listingStatus !== "published" ? " until it is approved" : ""}.</div>}

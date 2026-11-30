@@ -7,8 +7,8 @@ import { cx } from "@/components/ds";
 /** Every category and subcategory as one list; each knows its main category. */
 export function flatCategories(tree) {
   return tree.flatMap((root) => [
-    { id: root._id, rootId: root._id, subId: "", name: root.name, parent: "", services: root.services || [] },
-    ...(root.children || []).map((child) => ({ id: child._id, rootId: root._id, subId: child._id, name: child.name, parent: root.name, services: child.services || [] })),
+    { id: root._id, rootId: root._id, subId: "", name: root.name, parent: "", services: root.services || [], keywords: root.keywords || [] },
+    ...(root.children || []).map((child) => ({ id: child._id, rootId: root._id, subId: child._id, name: child.name, parent: root.name, services: child.services || [], keywords: child.keywords || [] })),
   ]);
 }
 
@@ -31,7 +31,7 @@ export default function CategoryPicker({ categories, exclude = [], onSelect, pla
       const name = item.name.toLowerCase();
       if (name.startsWith(term)) return 0;
       if (name.split(/[\s&/]+/).some((word) => word.startsWith(term))) return 1;
-      if (name.includes(term)) return 2;
+      if (name.includes(term) || item.keywords.some((word) => word.toLowerCase().includes(term))) return 2;
       if (item.services.some((service) => service.toLowerCase().includes(term))) return 3;
       if (item.parent.toLowerCase().includes(term)) return 4;
       return -1;

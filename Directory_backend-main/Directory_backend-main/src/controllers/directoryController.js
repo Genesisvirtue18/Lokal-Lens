@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Category } from '../models/Category.js';
+import { findCategoryBySlug } from '../services/categoryLookup.js';
 import { Location } from '../models/Location.js';
 import { Business } from '../models/Business.js';
 import { Lead } from '../models/Lead.js';
@@ -94,13 +95,16 @@ export const cityCategories = () => async (_req, res, next) => {
   try {
     const rows = await Business.aggregate([
       { $match: { listingStatus: 'published', deletedAt: null, 'address.city': { $type: 'string', $ne: '' }, category: { $ne: null } } },
-      { $group: { _id: { city: { $toLower: { $trim: { input: '$address.city' } } }, category: '$category' }, cityName: { $first: { $trim: { input: '$address.city' } } }, count: { $sum: 1 }, updatedAt: { $max: '$updatedAt' } } },
+      // Each listing counts for its main category and for every subcategory it is in.
+      { $set: { pageCategory: { $setUnion: [['$category'], { $ifNull: ['$subcategories', []] }] } } },
+      { $unwind: '$pageCategory' },
+      { $group: { _id: { city: { $toLower: { $trim: { input: '$address.city' } } }, category: '$pageCategory' }, cityName: { $first: { $trim: { input: '$address.city' } } }, count: { $sum: 1 }, updatedAt: { $max: '$updatedAt' } } },
       { $lookup: { from: 'categories', localField: '_id.category', foreignField: '_id', as: 'cat' } },
       { $unwind: '$cat' },
       { $match: { 'cat.isActive': true } },
       { $sort: { count: -1 } },
     ]);
-    sendSuccess(res, 'City and category pairs retrieved successfully', { items: rows.map(row => ({ city: row.cityName, categoryId: String(row._id.category), categoryName: row.cat.name, categorySlug: row.cat.slug, icon: row.cat.icon || '', count: row.count, updatedAt: row.updatedAt })) });
+    sendSuccess(res, 'City and category pairs retrieved successfully', { items: rows.map(row => ({ city: row.cityName, categoryId: String(row._id.category), categoryName: row.cat.name, categorySlug: row.cat.slug, icon: row.cat.icon || '', parentId: row.cat.parentCategory ? String(row.cat.parentCategory) : null, count: row.count, updatedAt: row.updatedAt })) });
   } catch (error) { next(error); }
 };
 const weekdayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -133,13 +137,13 @@ export const businessList = () => async (req,res,next) => { try {
       if (tokens.length) filter.$and = filter.$and || [];
       for (const token of tokens) {
         const rx = new RegExp(escapeRegex(token), 'i');
-        const categoryIds = await Category.find({ isActive: true, name: rx }).select('_id').limit(100).lean().then(rows => rows.map(row => row._id));
+        const categoryIds = await Category.find({ isActive: true, $or: [{ name: rx }, { keywords: rx }] }).select('_id').limit(100).lean().then(rows => rows.map(row => row._id));
         filter.$and.push({ $or: [{ name: rx }, { keywords: rx }, { services: rx }, { description: rx }, { 'address.locality': rx }, { 'address.city': rx }, ...(categoryIds.length ? [{ category: { $in: categoryIds } }, { subcategories: { $in: categoryIds } }, { secondaryCategories: { $in: categoryIds } }] : [])] });
       }
     }
   }
   if(q.category) {
-    const cat = await Category.findOne({ slug: q.category, isActive: true }).select('_id').lean();
+    const cat = await findCategoryBySlug(q.category);
     if (!cat) filter.category = null; else filter.$and = [...(filter.$and || []), { $or: [{ category: cat._id }, { subcategories: cat._id }, { secondaryCategories: cat._id }] }];
   }
   if (q.city) filter['address.city'] = caseInsensitiveExact(q.city.trim());

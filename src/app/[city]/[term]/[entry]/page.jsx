@@ -1,7 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import DirectoryPage from "@/app/directory/page";
 import { getCategories, getBusiness, getCityCategories } from "@/lib/api";
-import { groupByCity } from "@/lib/seo";
+import { groupByCity, pageTitle } from "@/lib/seo";
 import { absoluteSiteUrl } from "@/lib/business-schema";
 import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
 
@@ -20,10 +20,12 @@ export async function generateMetadata({ params, searchParams }) {
   const category = items.find((item) => item.slug === termSlug);
   const categoryName = category?.name || displayWords(term);
   const cityName = displayWords(city);
+  const title = pageTitle(`${categoryName} in ${cityName}`);
+  const description = `Find ${categoryName.toLowerCase()} in ${cityName}. Compare local listings with phone numbers, addresses, photos and opening hours on Lokal Lens.`;
   return {
-    title: `Best ${categoryName} in ${cityName} - Phone Numbers, Address & Reviews | Lokal Lens`,
-    description: `Looking for ${categoryName.toLowerCase()} in ${cityName}? Compare top-rated local listings with verified phone numbers, addresses, photos, opening hours and reviews on Lokal Lens.`,
-    openGraph: { type: "website", title: `Best ${categoryName} in ${cityName} | Lokal Lens`, description: `Compare top-rated ${categoryName.toLowerCase()} in ${cityName} with phone numbers, addresses and reviews.`, images: [absoluteSiteUrl("/opengraph-image")] },
+    title,
+    description,
+    openGraph: { type: "website", title, description, images: [absoluteSiteUrl("/opengraph-image")] },
     alternates: category ? { canonical: absoluteSiteUrl(categoryListingPath(cityName, category)) } : undefined,
     ...(!category || hasCoordinates ? { robots: { index: false, follow: Boolean(category) } } : {}),
   };
@@ -42,7 +44,7 @@ export default async function SeoDirectoryRoute({ params, searchParams }) {
   // A category page exists only for a city that really has listings in that category, at the address built from the category id.
   const { items: pairs = [] } = await getCityCategories();
   const cityEntry = groupByCity(pairs).get(String(city).toLowerCase());
-  const pair = cityEntry?.categories.find((item) => item.categorySlug === termSlug);
+  const pair = cityEntry?.all.find((item) => item.categorySlug === termSlug);
   if (!pair) notFound();
   const canonical = categoryListingPath(cityEntry.name, { slug: pair.categorySlug, _id: pair.categoryId });
   if (decodeURIComponent(canonical).toLowerCase() !== decodeURIComponent(`/${city}/${term}/${entry}`).toLowerCase()) permanentRedirect(canonical);

@@ -6,7 +6,7 @@ import FooterLinks from "@/components/ds/FooterLinks";
 const columns = [
   { title: "Explore", links: [["Explore businesses", "/directory"], ["All categories", "/categories"], ["Saved businesses", "/saved"], ["Offers near you", "/offers"], ["Get quotes", "/quote"], ["Ask Lokal", "/ask"]] },
   { title: "For businesses", links: [["Add your business", "/add-business"], ["Claim a listing", "/login"], ["Owner dashboard", "/business-owner"]] },
-  { title: "Lokal Lens", links: [["How it works", "/#how-it-works"], ["What “Verified” means", "/terms#verified"], ["Report a listing", "/terms#reporting"], ["Terms & contact", "/terms#contact"]] },
+  { title: "Lokal Lens", links: [["About us", "/about"], ["How it works", "/#how-it-works"], ["What “Verified” means", "/terms#verified"], ["Report a listing", "/terms#reporting"], ["Terms & contact", "/terms#contact"]] },
 ];
 
 export default function SiteFooter() {

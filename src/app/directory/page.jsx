@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronDown, ChevronRight, LayoutGrid, List, LocateFixed, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { getBusinesses, getCategories, getBusinessCities, getFacets } from "@/lib/api";
-import { toDirectoryBusiness } from "@/lib/directory-data";
+import { categoryListingPath, toDirectoryBusiness, toSeoSlug } from "@/lib/directory-data";
 import UseMyLocationButton from "@/components/UseMyLocationButton";
 import SiteHeader from "@/components/ds/SiteHeader";
 import { categoryCityParagraphs } from "@/lib/seo";
@@ -11,7 +11,7 @@ import DirectoryMapView from "@/components/DirectoryMapView";
 import FilterDialog from "@/components/FilterDialog";
 import AreaPicker from "@/components/AreaPicker";
 import { Button, cx } from "@/components/ds";
-import { absoluteSiteUrl, buildDirectoryJsonLd, jsonLdString } from "@/lib/business-schema";
+import { absoluteSiteUrl, buildBreadcrumbJsonLd, buildDirectoryJsonLd, jsonLdString } from "@/lib/business-schema";
 
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
@@ -83,6 +83,14 @@ export default async function DirectoryPage({ searchParams, routeCity, routeCate
   const businesses = nearbyItems.map(toDirectoryBusiness);
   const selectedCategory = categoryItems.find(item => item.slug === categorySlug);
   const directorySchema = buildDirectoryJsonLd(businessItems, "/directory");
+  // On /city/category pages the trail is Home > City > (main category >) category, each with its own page.
+  const parentCategory = selectedCategory?.parentCategory ? categoryItems.find((item) => String(item._id) === String(selectedCategory.parentCategory)) : null;
+  const breadcrumbSchema = routeCity && selectedCategory ? buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: cityName, path: `/${toSeoSlug(cityName)}` },
+    ...(parentCategory ? [{ name: parentCategory.name, path: categoryListingPath(cityName, parentCategory) }] : []),
+    { name: selectedCategory.name },
+  ]) : null;
   const resultCount = Number(nearbyPagination.totalItems) || businesses.length;
   const titleCategory = selectedCategory?.name || params?.q || "Businesses";
   const titleArea = [params?.locality, cityName].filter(Boolean).join(", ");
@@ -111,13 +119,15 @@ export default async function DirectoryPage({ searchParams, routeCity, routeCate
 
   return <main className="min-h-screen bg-[#f1f1ee] text-[#101115]">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(directorySchema) }} />
+    {breadcrumbSchema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />}
     <SiteHeader variant="compact" active="explore" cities={cityItems} city={cityName || ""} cityBasePath="/directory" query={params?.q || ""} />
 
     {/* Results header */}
     <section className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 pb-6 pt-7 md:px-8 lg:px-[72px]">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[14px] leading-5 text-[#4a4c55]">
         <Link href="/" className="text-[#002fa7] hover:underline">Home</Link><ChevronRight size={14} aria-hidden="true" />
-        {cityLabel && <><Link href={`/directory?city=${encodeURIComponent(cityName)}`} className="text-[#002fa7] hover:underline">{cityLabel}</Link><ChevronRight size={14} aria-hidden="true" /></>}
+        {cityLabel && <><Link href={routeCity ? `/${toSeoSlug(cityName)}` : `/directory?city=${encodeURIComponent(cityName)}`} className="text-[#002fa7] hover:underline">{cityLabel}</Link><ChevronRight size={14} aria-hidden="true" /></>}
+        {routeCity && parentCategory && <><Link href={categoryListingPath(cityName, parentCategory)} className="text-[#002fa7] hover:underline">{parentCategory.name}</Link><ChevronRight size={14} aria-hidden="true" /></>}
         {params?.locality && <><Link href={urlWith(params, { locality: "" })} className="text-[#002fa7] hover:underline">{params.locality}</Link><ChevronRight size={14} aria-hidden="true" /></>}
         <span>{titleCategory}</span>
       </nav>

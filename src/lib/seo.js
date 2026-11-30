@@ -11,6 +11,15 @@ export function snippet(text = "", max = 158) {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 80)).replace(/[,;:.\- ]+$/, "")}…`;
 }
 
+// Google shows about 60 characters of a title: the site name is added only while it still fits.
+export function pageTitle(main, max = 60) {
+  const text = String(main).replace(/\s+/g, " ").trim();
+  if (`${text} | ${SITE_NAME}`.length <= max) return `${text} | ${SITE_NAME}`;
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 30)).replace(/[,;:.\-– ]+$/, "")}…`;
+}
+
 export function cityPath(city) {
   return `/${toSeoSlug(city || "india") || "india"}`;
 }
@@ -21,9 +30,11 @@ export function groupByCity(pairs = []) {
   for (const pair of pairs) {
     const slug = toSeoSlug(pair.city);
     if (!slug) continue;
-    const entry = cities.get(slug) || { slug, name: pair.city, total: 0, categories: [], updatedAt: 0 };
-    entry.total += pair.count;
-    entry.categories.push(pair);
+    const entry = cities.get(slug) || { slug, name: pair.city, total: 0, categories: [], subcategories: [], all: [], updatedAt: 0 };
+    // A listing counts once in the city total (under its main category); subcategory pairs are extra pages.
+    if (pair.parentId) entry.subcategories.push(pair);
+    else { entry.total += pair.count; entry.categories.push(pair); }
+    entry.all.push(pair);
     entry.updatedAt = Math.max(entry.updatedAt, pair.updatedAt ? new Date(pair.updatedAt).getTime() : 0);
     cities.set(slug, entry);
   }

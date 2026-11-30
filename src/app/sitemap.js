@@ -16,6 +16,7 @@ export default async function sitemap() {
     { url: absoluteSiteUrl("/categories"), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteSiteUrl("/offers"), changeFrequency: "daily", priority: 0.6 },
     { url: absoluteSiteUrl("/quote"), changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteSiteUrl("/about"), changeFrequency: "yearly", priority: 0.3 },
     { url: absoluteSiteUrl("/privacy"), changeFrequency: "yearly", priority: 0.2 },
     { url: absoluteSiteUrl("/terms"), changeFrequency: "yearly", priority: 0.2 },
   ];
@@ -24,7 +25,7 @@ export default async function sitemap() {
   for (const city of groupByCity(pairs).values()) {
     const lastModified = city.updatedAt ? new Date(city.updatedAt) : undefined;
     entries.push({ url: absoluteSiteUrl(`/${city.slug}`), lastModified, changeFrequency: "daily", priority: 0.85 });
-    for (const pair of city.categories) entries.push({ url: absoluteSiteUrl(categoryListingPath(city.name, { slug: pair.categorySlug, _id: pair.categoryId })), lastModified: pair.updatedAt ? new Date(pair.updatedAt) : undefined, changeFrequency: "daily", priority: 0.8 });
+    for (const pair of city.all) entries.push({ url: absoluteSiteUrl(categoryListingPath(city.name, { slug: pair.categorySlug, _id: pair.categoryId })), lastModified: pair.updatedAt ? new Date(pair.updatedAt) : undefined, changeFrequency: "daily", priority: 0.8 });
   }
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
