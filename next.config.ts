@@ -39,10 +39,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/:path*", has: [{ type: "host", value: "local-lens-olive.vercel.app" }], destination: "https://lokallens.co/:path*", permanent: true }];
   },
-  // lokallens.co opens the all-businesses page; the address stays "/". The designed home page is still in src/app/(home):
-  // set SHOW_HOME_AT_ROOT=1 (or delete this block) to bring it back.
+  // lokallens.co opens the all-businesses page; the address stays "/". The designed landing page lives at /local-business-directory
+  // (src/app/local-business-directory). To make it the front page again, delete this block and move that folder's page back to src/app/page.jsx.
   async rewrites() {
-    return { beforeFiles: process.env.SHOW_HOME_AT_ROOT ? [] : [{ source: "/", destination: "/directory" }], afterFiles: [], fallback: [] };
+    return { beforeFiles: [{ source: "/", destination: "/directory" }], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

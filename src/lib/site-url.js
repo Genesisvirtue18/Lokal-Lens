@@ -10,3 +10,6 @@ const usableLive = configured && !/(\.vercel\.app|\/\/localhost|\/\/127\.0\.0\.1
 export const SITE_URL = process.env.NODE_ENV === "production"
   ? (usableLive ? configured : MAIN_SITE_URL)
   : configured || "http://localhost:3000";
+
+// The designed landing page. lokallens.co itself opens the all-businesses page (see next.config.ts), so this page has its own address.
+export const LANDING_PATH = "/local-business-directory";

@@ -2,6 +2,7 @@ import { getBusinesses, getCityCategories } from "@/lib/api";
 import { absoluteSiteUrl } from "@/lib/business-schema";
 import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
 import { groupByCity, isThinPage } from "@/lib/seo";
+import { LANDING_PATH } from "@/lib/site-url";
 
 // One URL per business, one landing page per city + category pair that has listings, and one hub page per city.
 // A single sitemap holds up to 50,000 URLs. Past that, split it with generateSitemaps (see Next.js docs) and list the parts in robots.txt.
@@ -12,6 +13,7 @@ const MAX_PAGES = 450;
 export default async function sitemap() {
   const entries = [
     { url: absoluteSiteUrl("/"), changeFrequency: "daily", priority: 1 },
+    { url: absoluteSiteUrl(LANDING_PATH), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteSiteUrl("/categories"), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteSiteUrl("/offers"), changeFrequency: "daily", priority: 0.6 },
     { url: absoluteSiteUrl("/quote"), changeFrequency: "monthly", priority: 0.5 },

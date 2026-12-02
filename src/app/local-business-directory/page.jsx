@@ -12,7 +12,7 @@ import SiteFooter from "@/components/ds/SiteFooter";
 import BusinessCard from "@/components/ds/BusinessCard";
 import CardCarousel from "@/components/CardCarousel";
 import { Button, Eyebrow, cx } from "@/components/ds";
-import { buildSiteJsonLd, jsonLdString } from "@/lib/business-schema";
+import { LANDING_PATH } from "@/lib/site-url";
 
 
 // Figma lists the categories in this order; anything else follows alphabetically.
@@ -52,7 +52,11 @@ const daysLeft = (validUntil) => (validUntil ? Math.ceil((new Date(validUntil).g
 
 const readCookie = (store, name) => { try { return decodeURIComponent(store.get(name)?.value || ""); } catch { return ""; } };
 
-export const metadata = { alternates: { canonical: "/" } };
+export const metadata = {
+  title: "Local Business Directory in India | Lokal Lens",
+  description: "Find trusted local businesses in your city: doctors, dentists, salons, restaurants and repair services. Compare listings, read reviews, get quotes and contact them directly.",
+  alternates: { canonical: LANDING_PATH },
+};
 
 export default async function Home({ searchParams }) {
   const params = (await searchParams) || {};
@@ -81,12 +85,11 @@ export default async function Home({ searchParams }) {
   const popularTerms = [...new Set(businesses.flatMap((business) => business.services || []).filter((term) => term && term.length <= 24 && !term.includes(",")))].slice(0, 4); // short names only, so the row stays tidy
   const neighbourhoods = [...new Set(businesses.map((business) => business.address?.locality).filter(Boolean))].slice(0, 10);
   const galleryCards = businesses.filter((business) => business.image).slice(0, 2);
-  const tabHref = (category) => { const query = new URLSearchParams(); if (homeCity) query.set("city", homeCity); if (category) query.set("cat", category.slug || category.name); return `/${query.size ? `?${query}` : ""}`; };
+  const tabHref = (category) => { const query = new URLSearchParams(); if (homeCity) query.set("city", homeCity); if (category) query.set("cat", category.slug || category.name); return `${LANDING_PATH}${query.size ? `?${query}` : ""}`; };
 
   return (
     <main className="min-h-screen overflow-x-clip bg-[#f1f1ee] text-[#101115]">
-      {buildSiteJsonLd().map((schema) => <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(schema) }} />)}
-      <SiteHeader variant="desktop" cities={cityItems} city={homeCity} cityBasePath="/" />
+      <SiteHeader variant="desktop" cities={cityItems} city={homeCity} cityBasePath={LANDING_PATH} />
 
       {/* Hero */}
       <section className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1440px] items-center gap-12 px-4 py-10 md:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-10 xl:gap-14 lg:px-[72px] lg:pb-[72px] lg:pt-14">
