@@ -82,7 +82,7 @@ export function Lightbox({ photos, name, start = 0, startMode = "viewer", onClos
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 12, maxWidth: 1240, margin: "0 auto" }}>
             {photos.map((photo, position) => (
               <button key={`${photo}-${position}`} type="button" onClick={() => { setIndex(position); setMode("viewer"); }} aria-label={`Open photo ${position + 1}`} className="relative block overflow-hidden rounded-[12px] bg-[#2a2c33]" style={{ aspectRatio: "4 / 3" }}>
-                <Image src={optimizedImage(photo, 600)} alt={`${name} photo ${position + 1}`} fill unoptimized loading="lazy" sizes="(max-width: 640px) 50vw, 25vw" className="object-cover transition duration-300 hover:scale-[1.04]" />
+                <Image src={optimizedImage(photo, 600)} alt={`${name} photo ${position + 1}`} fill unoptimized loading="lazy" sizes="(max-width: 640px) 50vw, 25vw" className="object-contain" />
               </button>
             ))}
           </div>
@@ -92,7 +92,7 @@ export function Lightbox({ photos, name, start = 0, startMode = "viewer", onClos
   );
 }
 
-/** The photos at the top of a business page: exactly the old layout, but a click opens the viewer (arrows, swipe, all photos) instead of a new tab. */
+/** The photos at the top of a business page (shown whole, never cropped): exactly the old layout, but a click opens the viewer (arrows, swipe, all photos) instead of a new tab. */
 export function PhotoHero({ photos, name, photoCount }) {
   const [view, setView] = useState(null);
   const thumbs = photos.slice(1, 5);
@@ -102,7 +102,7 @@ export function PhotoHero({ photos, name, photoCount }) {
     <>
       <div className="grid gap-3 lg:h-[460px] lg:grid-cols-[minmax(0,1fr)_480px]">
         <button type="button" onClick={() => open(0)} className="relative block h-[260px] overflow-hidden rounded-[16px] bg-[#e4e3de] sm:h-[360px] lg:h-full" aria-label="Open main photo">
-          <Image src={optimizedImage(photos[0], 1200)} alt={`${name} main photo`} fill priority fetchPriority="high" unoptimized sizes="(max-width: 1024px) 100vw, 800px" className="object-cover" />
+          <Image src={optimizedImage(photos[0], 1200)} alt={`${name} main photo`} fill priority fetchPriority="high" unoptimized sizes="(max-width: 1024px) 100vw, 800px" className="object-contain" />
           {photos.length > 1 && <span className="absolute bottom-3 right-3 inline-flex h-10 items-center gap-2 rounded-[12px] border border-[#bdbcb5] bg-white px-3 font-display text-[13px] font-medium lg:hidden"><ImageIcon size={16} aria-hidden="true" />{photos.length} photos</span>}
         </button>
         {thumbs.length > 0 && (
@@ -113,7 +113,7 @@ export function PhotoHero({ photos, name, photoCount }) {
               const showAll = last && total > 5;
               return photo ? (
                 <button type="button" key={photo} onClick={() => open(showAll ? 0 : index + 1, showAll ? "grid" : "viewer")} className="relative block overflow-hidden rounded-[16px] bg-[#e4e3de]" aria-label={showAll ? `View all ${total} photos` : `Open photo ${index + 2}`}>
-                  <Image src={optimizedImage(photo, 600)} alt={`${name} photo ${index + 2}`} fill unoptimized loading="lazy" sizes="240px" className="object-cover transition duration-500 hover:scale-[1.03]" />
+                  <Image src={optimizedImage(photo, 600)} alt={`${name} photo ${index + 2}`} fill unoptimized loading="lazy" sizes="240px" className="object-contain" />
                   {showAll && <span className="absolute bottom-3 right-3 inline-flex h-11 items-center gap-2 rounded-[12px] border border-[#bdbcb5] bg-white px-4 font-display text-[14px] font-medium"><ImageIcon size={18} aria-hidden="true" />All {total} photos</span>}
                 </button>
               ) : <div key={index} className="rounded-[16px] bg-[#e4e3de]" aria-hidden="true" />;
@@ -135,7 +135,7 @@ export function PhotoGrid({ photos, name, total }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {photos.slice(0, 8).map((photo, index) => (
           <button type="button" key={`${photo}-${index}`} onClick={() => setView({ start: index, startMode: "viewer" })} className="relative block h-40 overflow-hidden rounded-[12px] bg-[#e4e3de]" aria-label={`Open photo ${index + 1}`}>
-            <Image src={photo} alt={`${name} photo ${index + 1}`} fill unoptimized sizes="25vw" className="object-cover transition duration-500 hover:scale-[1.03]" />
+            <Image src={photo} alt={`${name} photo ${index + 1}`} fill unoptimized sizes="25vw" className="object-contain" />
           </button>
         ))}
       </div>
