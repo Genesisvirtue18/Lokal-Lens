@@ -78,7 +78,7 @@ export default async function Home({ searchParams }) {
   const activeTab = tabs.find((category) => (category.slug || category.name) === requestedCategory);
   const featured = (activeTab ? businesses.filter((business) => String(business.category || "").toLowerCase() === activeTab.name.toLowerCase()) : businesses).slice(0, 8);
   const areas = cities.slice(0, 8); // two full rows of four
-  const popularTerms = [...new Set(businesses.flatMap((business) => business.services || []).filter((term) => term && term.length <= 24 && !term.includes(",")))].slice(0, 5); // short names only, so the row stays tidy
+  const popularTerms = [...new Set(businesses.flatMap((business) => business.services || []).filter((term) => term && term.length <= 24 && !term.includes(",")))].slice(0, 4); // short names only, so the row stays tidy
   const neighbourhoods = [...new Set(businesses.map((business) => business.address?.locality).filter(Boolean))].slice(0, 10);
   const galleryCards = businesses.filter((business) => business.image).slice(0, 2);
   const tabHref = (category) => { const query = new URLSearchParams(); if (homeCity) query.set("city", homeCity); if (category) query.set("cat", category.slug || category.name); return `/${query.size ? `?${query}` : ""}`; };
@@ -99,9 +99,12 @@ export default async function Home({ searchParams }) {
             <UseMyLocationButton />
             <Button type="secondary" size="s" href={homeCity ? `/quote?city=${encodeURIComponent(homeCity)}` : "/quote"} className="!h-11 w-full !rounded-full sm:!h-10 sm:w-auto">Get quotes</Button>
             {popularTerms.length > 0 && (
-              <div className="hidden w-full min-w-0 flex-wrap items-center gap-3 sm:flex">
-                <span className="shrink-0 font-display text-[13px] font-medium text-[#4a4c55]">Popular:</span>
-                {popularTerms.map((term) => <Link key={term} href={`/directory?q=${encodeURIComponent(term)}${homeCity ? `&city=${encodeURIComponent(homeCity)}` : ""}`} className="inline-flex h-10 shrink-0 items-center rounded-full border border-[#dcdbd5] bg-white px-4 font-display text-[13px] font-medium transition-colors hover:border-[#101115]">{term}</Link>)}
+              <div className="hidden w-full min-w-0 items-start gap-3 sm:flex">
+                <span className="flex h-10 shrink-0 items-center font-display text-[13px] font-medium text-[#4a4c55]">Popular:</span>
+                {/* Chips wrap inside their own box, so a second line starts under the first chip and not under the label. */}
+                <div className="flex min-w-0 flex-1 flex-wrap gap-3">
+                  {popularTerms.map((term) => <Link key={term} href={`/directory?q=${encodeURIComponent(term)}${homeCity ? `&city=${encodeURIComponent(homeCity)}` : ""}`} className="inline-flex h-10 shrink-0 items-center rounded-full border border-[#dcdbd5] bg-white px-4 font-display text-[13px] font-medium transition-colors hover:border-[#101115]">{term}</Link>)}
+                </div>
               </div>
             )}
           </div>
