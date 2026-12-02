@@ -12,6 +12,7 @@ import { Lead } from '../../src/models/Lead.js';
 import { mergeCategories } from '../../scripts/lib/merge.js';
 import { applySubcategories, readCsv } from '../../scripts/lib/applySubcategories.js';
 import { importGoogleData } from '../../scripts/lib/googleImport.js';
+import { importListings } from '../../scripts/lib/listingImport.js';
 
 const config = { NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', CLOUDINARY_CLOUD_NAME: 'demo-cloud', JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), JWT_ACCESS_EXPIRES_IN: '15m', JWT_REFRESH_EXPIRES_IN: '7d' };
 const tokenFor = (user) => jwt.sign({ sub: String(user._id) }, config.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -186,6 +187,49 @@ test('the Google import adds subcategories, additional categories and services w
     const again = await importGoogleData(plan, { apply: true });
     assert.equal(again.categoriesCreated, 0); assert.equal(again.unchanged, 1);
     assert.equal(await Business.countDocuments(), 1);
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('the listing import adds new listings once, creates its subcategories and leaves owned listings alone', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('listings'));
+    const health = await Category.create({ name: 'Healthcare', slug: 'healthcare' });
+    const shopping = await Category.create({ name: 'Shopping', slug: 'shopping' });
+    const eye = await Category.create({ name: 'Eye care', slug: 'eye-care', parentCategory: health._id });
+    const opticians = await Category.create({ name: 'Opticians', slug: 'opticians', parentCategory: shopping._id });
+    const owner = await User.create({ name: 'Owner', email: 'eyeowner@example.com', role: 'business_owner', emailVerified: true });
+    const owned = await Business.create({ name: 'Owned Eye Clinic', slug: 'owned-eye', category: health._id, owner: owner._id, googlePlaceId: 'ChIJowned', phone: '9876500001', listingStatus: 'published', description: 'Mine.' });
+    const hours = [{ day: 'monday', isClosed: false, opens: '09:00', closes: '18:00' }, { day: 'tuesday', isClosed: true }];
+    const plan = {
+      categories: [{ category: 'healthcare', name: 'Cataract surgery centres', keywords: ['Cataract surgery'] }],
+      listings: [
+        { name: 'Eye Hospital Hyderabad', slug: 'eye-hospital-hyderabad', category: 'healthcare', subcategories: ['Eye care', 'Cataract surgery centres', 'Missing one'], additional: [{ category: 'shopping', name: 'Opticians' }], description: 'Eye hospital.', phone: '9240214612', website: 'https://example.com/', address: { addressLine1: '1 Road', city: 'Hyderabad', state: 'Telangana', postalCode: '500059', country: 'IN' }, workingHours: hours, services: ['Cataract care'], serviceItems: [{ name: 'Cataract care', description: 'Surgery.' }], googlePlaceId: 'ChIJnew', latitude: 17.4, longitude: 78.4, locationApproximate: true },
+        { name: 'Landline Clinic', slug: 'landline-clinic', category: 'healthcare', subcategories: ['Eye care'], phone: '', landline: '044 4900 1800', address: { city: 'Chennai', country: 'IN' }, googlePlaceId: 'ChIJlandline' },
+        { name: 'Owned Eye Clinic', slug: 'owned-eye', category: 'healthcare', subcategories: ['Eye care'], googlePlaceId: 'ChIJowned', phone: '9000000000' },
+      ],
+    };
+    const preview = await importListings(plan);
+    assert.equal(preview.created, 2); assert.equal(preview.skippedOwned, 1); assert.equal(preview.categoriesCreated, 1); assert.equal(preview.warnings, 1);
+    assert.equal(await Business.countDocuments(), 1, 'a preview adds nothing');
+    assert.equal(await Category.countDocuments(), 4, 'a preview creates no category');
+    const done = await importListings(plan, { apply: true });
+    assert.equal(done.createdIds.length, 2);
+    const added = await Business.findOne({ slug: 'eye-hospital-hyderabad' }).lean();
+    const cataract = await Category.findOne({ name: 'Cataract surgery centres' }).lean();
+    assert.equal(added.listingStatus, 'published'); assert.equal(added.verificationStatus, 'pending');
+    assert.deepEqual(added.subcategories.map(String), [String(eye._id), String(cataract._id)]);
+    assert.deepEqual(added.secondaryCategories.map(String), [String(opticians._id)]);
+    assert.deepEqual(added.location.coordinates, [78.4, 17.4]); assert.equal(added.locationApproximate, true);
+    assert.equal(added.workingHours.length, 2); assert.equal(added.serviceItems[0].description, 'Surgery.');
+    assert.equal((await Business.findOne({ slug: 'landline-clinic' }).lean()).landline, '044 4900 1800');
+    assert.equal((await Business.findById(owned._id).lean()).phone, '9876500001', 'a listing with an owner is not changed');
+    const again = await importListings(plan, { apply: true });
+    assert.equal(again.created, 0); assert.equal(again.updated, 2);
+    assert.equal(await Business.countDocuments(), 3, 'running it again adds no duplicates');
   } finally {
     await disconnectDatabase();
     await mongo.stop();

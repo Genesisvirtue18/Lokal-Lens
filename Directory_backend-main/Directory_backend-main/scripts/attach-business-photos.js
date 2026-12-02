@@ -32,9 +32,14 @@ const isImported = url => IMPORT_MARKERS.some(marker => String(url).includes(mar
 const ALLOWED = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 async function download(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LokalLensImporter/1.0)' } });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const buffer = Buffer.from(await response.arrayBuffer());
+  let buffer;
+  if (/^https?:\/\//i.test(url)) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LokalLensImporter/1.0)' } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    buffer = Buffer.from(await response.arrayBuffer());
+  } else {
+    buffer = fs.readFileSync(url); // a photo already saved on this computer
+  }
   if (buffer.length > 10 * 1024 * 1024) throw new Error('larger than 10 MB');
   const detected = await fileTypeFromBuffer(buffer);
   if (!detected || !ALLOWED[detected.mime]) throw new Error('not a JPEG, PNG or WebP image');
