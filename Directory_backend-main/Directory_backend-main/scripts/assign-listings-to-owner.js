@@ -2,6 +2,7 @@
 //   OWNER_EMAIL=gmb@genesisvirtue.com OWNER_NAME="Genesis Virtue" node scripts/assign-listings-to-owner.js
 // Add DRY_RUN=1 to only count. It is safe to run twice: listings that already have an owner are never touched.
 import dotenv from 'dotenv';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from '../src/config/env.js';
@@ -23,7 +24,10 @@ let user = await User.findOne({ email });
 if (user && user.role !== 'business_owner') { console.error(`${email} already exists as "${user.role}". Use a different email, or change that account first.`); process.exit(1); }
 if (dryRun) { console.log(user ? `Account exists (${user.email}).` : `Would create the owner account ${email}.`); console.log('Dry run: nothing was changed.'); await mongoose.disconnect(); process.exit(0); }
 
-if (!user) user = await User.create({ name, email, role: 'business_owner', status: 'active', emailVerified: false, platformManaged: true });
+// OWNER_PASSWORD (set in the terminal, never typed in the command) gives a NEW account that password, so it can sign in with it at once.
+const password = process.env.OWNER_PASSWORD || '';
+if (password && password.length < 8) { console.error('OWNER_PASSWORD must have at least 8 characters.'); process.exit(1); }
+if (!user) user = await User.create({ name, email, role: 'business_owner', status: 'active', platformManaged: true, ...(password ? { passwordHash: await bcrypt.hash(password, 12), emailVerified: true } : { emailVerified: false }) });
 if (!user.platformManaged) { user.platformManaged = true; await user.save(); } // listings held by this account can be claimed by the real business
 const result = await Business.updateMany(unowned, { $set: { owner: user._id } });
 const total = await Business.countDocuments({ owner: user._id, deletedAt: null });

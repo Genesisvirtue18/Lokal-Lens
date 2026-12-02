@@ -15,6 +15,8 @@ import { importGoogleData } from '../../scripts/lib/googleImport.js';
 import { importListings } from '../../scripts/lib/listingImport.js';
 import { fixListingCategories } from '../../scripts/lib/fixCategories.js';
 import { assignByPlan } from '../../scripts/lib/assignByPlan.js';
+import bcrypt from 'bcryptjs';
+const bcryptCompare = (plain, hash) => bcrypt.compare(plain, hash);
 
 const config = { NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', CLOUDINARY_CLOUD_NAME: 'demo-cloud', JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), JWT_ACCESS_EXPIRES_IN: '15m', JWT_REFRESH_EXPIRES_IN: '7d' };
 const tokenFor = (user) => jwt.sign({ sub: String(user._id) }, config.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -275,7 +277,7 @@ test('listings of a plan go to one owner account, by brand, and listings with an
     const p1 = await make('Paras One', 'ChIJp1');
     const plan = { listings: [{ googlePlaceId: 'ChIJa1', brand: 'apollo' }, { googlePlaceId: 'ChIJa2', brand: 'apollo' }, { googlePlaceId: 'ChIJa3', brand: 'apollo' }, { googlePlaceId: 'ChIJp1', brand: 'paras' }, { googlePlaceId: 'ChIJmissing', brand: 'apollo' }] };
     const options = { email: 'apollo@example.com', name: 'Apollo Dental', brand: 'apollo' };
-    assert.deepEqual(await assignByPlan(plan, options), { inPlan: 4, onSite: 3, alreadyOwned: 1, toAssign: 2, assigned: 0, account: 'will be created', created: false });
+    assert.deepEqual(await assignByPlan(plan, options), { inPlan: 4, onSite: 3, alreadyOwned: 1, toAssign: 2, assigned: 0, account: 'will be created', created: false, passwordSet: false });
     assert.equal(await User.countDocuments({ email: 'apollo@example.com' }), 0, 'a preview creates nothing');
     const done = await assignByPlan(plan, { ...options, apply: true });
     assert.equal(done.assigned, 2); assert.equal(done.created, true);
@@ -285,6 +287,14 @@ test('listings of a plan go to one owner account, by brand, and listings with an
     assert.equal(String((await Business.findById(a2._id).lean()).owner), String(owner._id));
     assert.equal((await Business.findById(p1._id).lean()).owner, undefined, 'another brand is not touched');
     assert.equal(String((await Business.findOne({ googlePlaceId: 'ChIJa3' }).lean()).owner), String(existing._id), 'an existing owner stays');
+    assert.equal(owner.passwordHash, undefined, 'without a password the account signs in with an email code'); assert.equal(owner.emailVerified, false);
+    const withPassword = await assignByPlan(plan, { email: 'paras@example.com', name: 'Paras', brand: 'paras', password: 'Default@12345', apply: true });
+    assert.equal(withPassword.created, true); assert.equal(withPassword.passwordSet, true); assert.equal(withPassword.assigned, 1);
+    const paras = await User.findOne({ email: 'paras@example.com' }).select('+passwordHash').lean();
+    assert.equal(await bcryptCompare('Default@12345', paras.passwordHash), true); assert.equal(paras.emailVerified, true); assert.notEqual(paras.passwordHash, 'Default@12345');
+    await assert.rejects(() => assignByPlan(plan, { email: 'short@example.com', name: 'x', password: 'abc', apply: true }), /at least 8/);
+    const again = await assignByPlan(plan, { email: 'paras@example.com', name: 'Paras', brand: 'paras', password: 'Other@12345', apply: true });
+    assert.equal(again.passwordSet, false, 'an existing account keeps its password unless asked');
     assert.equal((await assignByPlan(plan, { ...options, apply: true })).assigned, 0, 'running it again changes nothing');
     await assert.rejects(() => assignByPlan(plan, { email: 'someone@example.com', name: 'x', brand: 'apollo' }).then(() => User.updateOne({ email: 'someone@example.com' }, { role: 'customer' })).then(() => assignByPlan(plan, { email: 'someone@example.com', name: 'x', brand: 'apollo' })), /already exists as/);
   } finally {
