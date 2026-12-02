@@ -16,7 +16,7 @@ import { absoluteSiteUrl, buildBreadcrumbJsonLd, buildDirectoryJsonLd, jsonLdStr
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
   const hasSearchState = Object.keys(params || {}).some(key => !["limit", "view"].includes(key));
-  return { title: "Find Local Businesses Near You | Lokal Lens", description: "Discover local businesses by category, location, and distance.", alternates: { canonical: absoluteSiteUrl("/directory") }, ...(hasSearchState ? { robots: { index: false, follow: true } } : {}) };
+  return { title: "Find Local Businesses Near You | Lokal Lens", description: "Search local businesses by category, city and distance. Compare doctors, dentists, salons, restaurants and more, with phone numbers, photos, reviews and opening hours.", alternates: { canonical: absoluteSiteUrl("/directory") }, ...(hasSearchState ? { robots: { index: false, follow: true } } : {}) };
 }
 
 function urlWith(params, changes = {}) {

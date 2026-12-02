@@ -3,6 +3,11 @@ import { toSeoSlug } from "@/lib/directory-data";
 
 export const SITE_NAME = "Lokal Lens";
 
+// A city or city + category page with a single listing adds nothing the business page does not already say, so search engines
+// are asked to skip it (visitors still see it). It joins the index as soon as a second listing arrives.
+export const MIN_LISTINGS_TO_INDEX = 2;
+export const isThinPage = (count) => Number(count) < MIN_LISTINGS_TO_INDEX;
+
 // Cut a description to a length search results actually show, without chopping a word in half.
 export function snippet(text = "", max = 158) {
   const clean = String(text).replace(/\s+/g, " ").trim();

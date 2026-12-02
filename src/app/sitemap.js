@@ -1,7 +1,7 @@
 import { getBusinesses, getCityCategories } from "@/lib/api";
 import { absoluteSiteUrl } from "@/lib/business-schema";
 import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
-import { groupByCity } from "@/lib/seo";
+import { groupByCity, isThinPage } from "@/lib/seo";
 
 // One URL per business, one landing page per city + category pair that has listings, and one hub page per city.
 // A single sitemap holds up to 50,000 URLs. Past that, split it with generateSitemaps (see Next.js docs) and list the parts in robots.txt.
@@ -25,8 +25,9 @@ export default async function sitemap() {
   const { items: pairs = [] } = await getCityCategories();
   for (const city of groupByCity(pairs).values()) {
     const lastModified = city.updatedAt ? new Date(city.updatedAt) : undefined;
-    entries.push({ url: absoluteSiteUrl(`/${city.slug}`), lastModified, changeFrequency: "daily", priority: 0.85 });
-    for (const pair of city.all) entries.push({ url: absoluteSiteUrl(categoryListingPath(city.name, { slug: pair.categorySlug, _id: pair.categoryId })), lastModified: pair.updatedAt ? new Date(pair.updatedAt) : undefined, changeFrequency: "daily", priority: 0.8 });
+    if (!isThinPage(city.total)) entries.push({ url: absoluteSiteUrl(`/${city.slug}`), lastModified, changeFrequency: "daily", priority: 0.85 });
+    // Pages with a single listing are kept out of the sitemap (and marked noindex on the page itself).
+    for (const pair of city.all.filter((item) => !isThinPage(item.count))) entries.push({ url: absoluteSiteUrl(categoryListingPath(city.name, { slug: pair.categorySlug, _id: pair.categoryId })), lastModified: pair.updatedAt ? new Date(pair.updatedAt) : undefined, changeFrequency: "daily", priority: 0.8 });
   }
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {

@@ -1,5 +1,6 @@
 import { businessDetailPath } from "@/lib/directory-data";
 import { SITE_URL } from "@/lib/site-url";
+import { CONTACT } from "@/lib/company";
 
 
 const businessTypes = [
@@ -98,7 +99,12 @@ export function buildFaqJsonLd(faqs = []) {
 
 export function buildSiteJsonLd() {
   return [
-    { "@context": "https://schema.org", "@type": "Organization", name: "Lokal Lens", url: absoluteSiteUrl("/"), logo: absoluteSiteUrl("/logo.png") },
+    {
+      "@context": "https://schema.org", "@type": "Organization", name: "Lokal Lens", url: absoluteSiteUrl("/"), logo: absoluteSiteUrl("/logo.png"),
+      email: CONTACT.email, telephone: CONTACT.phone,
+      address: { "@type": "PostalAddress", streetAddress: CONTACT.address.street, addressLocality: CONTACT.address.city, addressRegion: CONTACT.address.region, addressCountry: CONTACT.address.country },
+      contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONTACT.email, telephone: CONTACT.phone, areaServed: "IN" },
+    },
     { "@context": "https://schema.org", "@type": "WebSite", name: "Lokal Lens", url: absoluteSiteUrl("/"), potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteSiteUrl("/directory")}?q={search_term_string}` }, "query-input": "required name=search_term_string" } },
   ];
 }

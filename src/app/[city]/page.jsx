@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getBusinessCities, getBusinesses, getCityCategories } from "@/lib/api";
 import { absoluteSiteUrl } from "@/lib/business-schema";
-import { buildCollectionJsonLd, cityParagraphs, groupByCity, pageTitle, snippet } from "@/lib/seo";
+import { buildCollectionJsonLd, cityParagraphs, groupByCity, isThinPage, pageTitle, snippet } from "@/lib/seo";
 import { businessDetailPath, categoryListingPath } from "@/lib/directory-data";
 import { CategoryIcon } from "@/lib/category-icons";
 import SiteHeader from "@/components/ds/SiteHeader";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }) {
   const title = pageTitle(`Local Businesses in ${city.name}`);
   const description = snippet(`Find trusted local businesses in ${city.name}: ${top} and more. Compare ${city.total} listings with phone numbers, addresses, opening hours, photos and reviews.`);
   const canonical = absoluteSiteUrl(`/${city.slug}`);
-  return { title, description, alternates: { canonical }, openGraph: { type: "website", title, description, url: canonical, images: [absoluteSiteUrl("/opengraph-image")] }, twitter: { card: "summary_large_image", title, description, images: [absoluteSiteUrl("/opengraph-image")] } };
+  return { title, description, alternates: { canonical }, ...(isThinPage(city.total) ? { robots: { index: false, follow: true } } : {}), openGraph: { type: "website", title, description, url: canonical, images: [absoluteSiteUrl("/opengraph-image")] }, twitter: { card: "summary_large_image", title, description, images: [absoluteSiteUrl("/opengraph-image")] } };
 }
 
 export default async function CityPage({ params }) {

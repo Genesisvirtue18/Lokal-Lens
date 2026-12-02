@@ -34,8 +34,9 @@ export default function BusinessServices({ services = [] }) {
       </div>
       {list.length ? (
         <div className="overflow-hidden rounded-[16px] border border-[#dcdbd5] bg-white">
-          {(all || query.trim() ? filtered : filtered.slice(0, FIRST)).map((item, index) => (
-            <div key={item.name} className={`group flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-[18px] transition-colors hover:bg-[#f7f7f4] sm:px-6 ${index ? "border-t border-[#dcdbd5]" : ""}`}>
+          {/* Every service is in the page for search engines; the ones past the first few are only hidden until "Show all". */}
+          {filtered.map((item, index) => (
+            <div key={item.name} hidden={!all && !query.trim() && index >= FIRST} className={`group flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-[18px] transition-colors hover:bg-[#f7f7f4] sm:px-6 ${index ? "border-t border-[#dcdbd5]" : ""}`}>
               <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
                 <h3 className="font-display text-[16px] font-semibold leading-6">{item.name}</h3>
                 {item.description && <p className="line-clamp-2 text-[14px] leading-5 text-[#4a4c55]">{item.description}</p>}
