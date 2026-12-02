@@ -13,6 +13,7 @@ import { mergeCategories } from '../../scripts/lib/merge.js';
 import { applySubcategories, readCsv } from '../../scripts/lib/applySubcategories.js';
 import { importGoogleData } from '../../scripts/lib/googleImport.js';
 import { importListings } from '../../scripts/lib/listingImport.js';
+import { fixListingCategories } from '../../scripts/lib/fixCategories.js';
 
 const config = { NODE_ENV: 'test', CLIENT_URL: 'http://localhost:5173', CLOUDINARY_CLOUD_NAME: 'demo-cloud', JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), JWT_ACCESS_EXPIRES_IN: '15m', JWT_REFRESH_EXPIRES_IN: '7d' };
 const tokenFor = (user) => jwt.sign({ sub: String(user._id) }, config.JWT_ACCESS_SECRET, { expiresIn: '15m' });
@@ -230,6 +231,31 @@ test('the listing import adds new listings once, creates its subcategories and l
     const again = await importListings(plan, { apply: true });
     assert.equal(again.created, 0); assert.equal(again.updated, 2);
     assert.equal(await Business.countDocuments(), 3, 'running it again adds no duplicates');
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('wrong categories can be taken off a listing without touching anything else', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('fixcats'));
+    const education = await Category.create({ name: 'Education', slug: 'education' });
+    const beauty = await Category.create({ name: 'Beauty & Wellness', slug: 'beauty-wellness' });
+    const tutors = await Category.create({ name: 'Home tutors', slug: 'home-tutors', parentCategory: education._id });
+    const hobby = await Category.create({ name: 'Hobby classes', slug: 'hobby-classes', parentCategory: education._id });
+    const fitness = await Category.create({ name: 'Fitness studios', slug: 'fitness-studios', parentCategory: beauty._id });
+    const listing = await Business.create({ name: 'Home Tuitions', slug: 'home-tuitions', category: education._id, subcategories: [tutors._id, hobby._id], secondaryCategories: [fitness._id], listingStatus: 'published', phone: '9876500002' });
+    const rows = [{ id: String(listing._id), name: 'Home Tuitions', removeAdditional: ['fitness studios'], removeSubcategories: ['Hobby classes'] }, { id: '000000000000000000000000', name: 'Missing', removeAdditional: ['Fitness studios'] }];
+    assert.deepEqual(await fixListingCategories(rows), { listings: 1, removed: 2, notFound: 1, noChange: 0 });
+    assert.equal((await Business.findById(listing._id).lean()).secondaryCategories.length, 1, 'a preview changes nothing');
+    await fixListingCategories(rows, { apply: true });
+    const after = await Business.findById(listing._id).lean();
+    assert.deepEqual(after.subcategories.map(String), [String(tutors._id)]);
+    assert.deepEqual(after.secondaryCategories, []);
+    assert.equal(await Category.countDocuments(), 5, 'no category is deleted');
+    assert.equal((await fixListingCategories(rows, { apply: true })).noChange, 1, 'running it again changes nothing');
   } finally {
     await disconnectDatabase();
     await mongo.stop();
