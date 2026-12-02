@@ -19,6 +19,7 @@ import * as people from '../controllers/adminPeopleController.js';
 import * as ops from '../controllers/adminOpsController.js';
 import * as claims from '../controllers/claimController.js';
 import * as listingReports from '../controllers/listingReportController.js';
+import * as contact from '../controllers/contactController.js';
 import { auditAdmin } from '../middleware/audit.js';
 import { requireCode } from '../middleware/stepUp.js';
 import { trustedOrigin } from '../middleware/trustedOrigin.js';
@@ -297,6 +298,8 @@ export function apiRouter(config, databaseState, { placesService: injectedPlaces
   router.patch('/admin/reports/:id', ...adminOnly, validate(idParam.extend({ body: z.object({ action: z.enum(['dismiss', 'remove']), note: z.string().trim().max(600).optional() }).strict() })), ops.resolveReport());
   router.get('/admin/listing-reports', ...adminOnly, validate(z.object({ query: z.object({ ...peopleQuery, status: z.enum(['open', 'resolved', 'dismissed', 'all']).optional() }) })), listingReports.listListingReports());
   router.patch('/admin/listing-reports/:id', ...adminOnly, validate(idParam.extend({ body: z.object({ action: z.enum(['dismiss', 'resolve', 'suspend']), note: z.string().trim().max(600).optional() }).strict() })), listingReports.decideListingReport());
+  router.get('/admin/contact-messages', ...adminOnly, validate(z.object({ query: z.object({ ...peopleQuery, status: z.enum(['open', 'done', 'all']).optional() }) })), contact.listMessages());
+  router.patch('/admin/contact-messages/:id', ...adminOnly, validate(idParam.extend({ body: z.object({ status: z.enum(['open', 'done']) }).strict() })), contact.updateMessage());
   router.get('/admin/claims', ...adminOnly, validate(z.object({ query: z.object({ ...peopleQuery, status: z.enum(['pending', 'approved', 'rejected', 'all']).optional() }) })), ops.listClaims());
   router.patch('/admin/claims/:id', ...adminOnly, requireCode(config, (req) => req.body?.decision === 'approve'), validate(idParam.extend({ body: z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(600).optional() }).strict() })), ops.decideClaim(config, mailer));
   router.get('/admin/export/businesses', ...adminOnly, ops.exportBusinesses());
@@ -358,6 +361,13 @@ router.post('/quotes', softAuthenticate(config), quoteLimit, validate(z.object({
   businessIds: z.array(objectId).min(1, 'Choose at least one business').max(quotes.QUOTE_LIMIT, `Choose up to ${quotes.QUOTE_LIMIT} businesses`),
   consent: z.literal(true, { error: 'Please agree to share your details with the chosen businesses' }),
 }).strict() })), quotes.createQuote(config, mailer));
+const contactLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: config.NODE_ENV === 'test' ? 10000 : 5, standardHeaders: 'draft-8', legacyHeaders: false, handler: (_req, res) => sendError(res, 429, 'You have sent a few messages already. Please try again in an hour.') });
+router.post('/contact', softAuthenticate(config), contactLimit, validate(z.object({ body: z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(120), email: emailInput, phone: z.union([indianPhone, z.literal('')]).optional(),
+  topic: z.enum(['listing', 'business', 'report', 'feedback', 'other']).optional(),
+  message: z.string().trim().min(10, 'Write a few words so we can help').max(3000),
+  website: z.string().max(200).optional(), // hidden field: only robots fill it in
+}).strict() })), contact.createMessage());
 router.post('/businesses/:id/leads', softAuthenticate(config), businessLeadLimit, validate(idParam.extend({ body: businessLeadBody })), directory.createBusinessLead(config, mailer));
 router.post('/businesses/:id/events', softAuthenticate(config), businessEventLimit, validate(idParam.extend({ body: z.object({ type: z.enum(['call', 'whatsapp', 'directions', 'website']) }).strict() })), directory.recordBusinessEvent());
 router.get('/businesses/:id/google-reviews', googleReviewsLimit, createGoogleReviewsController(places, googleBusinessProfile));

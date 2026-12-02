@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { ClipboardList, Flag, History, ShieldCheck, LayoutDashboard, LogOut, MessageSquare, Search, Shapes, Star, Store, Users } from 'lucide-react';
+import { ClipboardList, Flag, History, ShieldCheck, LayoutDashboard, LogOut, Mail, MessageSquare, Search, Shapes, Star, Store, Users } from 'lucide-react';
 import { Logo, cx } from '@/components/ds';
 import { AdminTab } from '../types';
 
@@ -11,15 +11,16 @@ export const adminNavItems: { id: AdminTab; label: string; icon: React.Component
   { id: 'reports', label: 'Reports & claims', icon: Flag },
   { id: 'reviews', label: 'Reviews', icon: Star },
   { id: 'leads', label: 'Inquiries', icon: MessageSquare },
+  { id: 'messages', label: 'Messages', icon: Mail },
   { id: 'categories', label: 'Categories', icon: Shapes },
   { id: 'activity', label: 'Activity', icon: History },
   { id: 'account', label: 'Account & security', icon: ShieldCheck },
 ];
 
-interface Props { active: AdminTab; onSelect: (tab: AdminTab) => void; waiting: number; reports?: number; onLogout: () => void }
+interface Props { active: AdminTab; onSelect: (tab: AdminTab) => void; waiting: number; reports?: number; messages?: number; onLogout: () => void }
 
 // Left navigation of the admin workspace (desktop). Phones use the bottom bar.
-export const AdminSidebar: React.FC<Props> = ({ active, onSelect, waiting, reports = 0, onLogout }) => (
+export const AdminSidebar: React.FC<Props> = ({ active, onSelect, waiting, reports = 0, messages = 0, onLogout }) => (
   <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-[#dcdbd5] bg-white md:flex" aria-label="Admin navigation">
     <div className="flex h-16 shrink-0 flex-col justify-center border-b border-[#dcdbd5] px-5"><Link href="/" aria-label="Lokal Lens home"><Logo /></Link></div>
     <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
@@ -29,6 +30,7 @@ export const AdminSidebar: React.FC<Props> = ({ active, onSelect, waiting, repor
           <Icon size={20} />
           <span className="flex-1">{label}</span>
           {id === 'businesses' && waiting > 0 ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#002fa7] px-1.5 text-[12px] font-semibold text-white" title="Waiting for approval">{waiting}</span> : null}
+          {id === 'messages' && messages > 0 ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#002fa7] px-1.5 text-[12px] font-semibold text-white" title="Messages waiting">{messages}</span> : null}
           {id === 'reports' && reports > 0 ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#b42318] px-1.5 text-[12px] font-semibold text-white" title="Reports and claims waiting">{reports}</span> : null}
         </button>
       ))}

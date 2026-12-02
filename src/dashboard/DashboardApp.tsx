@@ -28,6 +28,7 @@ import { useConfirm } from '@/components/ConfirmProvider';
 import { AdminPeopleTab } from './components/AdminPeopleTab';
 import { AdminReviewsTab } from './components/AdminReviewsTab';
 import { AdminLeadsTab } from './components/AdminLeadsTab';
+import { AdminMessagesTab } from './components/AdminMessagesTab';
 import { AdminReportsTab } from './components/AdminReportsTab';
 import { AdminActivityTab } from './components/AdminActivityTab';
 import { BusinessProfileForm } from './components/BusinessProfileForm';
@@ -256,7 +257,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
       {/* Main Responsive App Frame Container */}
       <div className="flex min-h-screen w-full">
         {role === 'owner' && <OwnerSidebar active={ownerTab === 'form' && formEditId ? 'business' : ownerTab} onSelect={setOwnerTab} newLeads={ownerLeads.filter((lead) => lead.status === 'New').length} reviewCount={reviews.filter((review) => !review.reply).length} onAddBusiness={handleAddBusiness} onLogout={doLogout} />}
-        {role === 'admin' && <AdminSidebar active={adminTab} onSelect={(tab) => { setAdminForm(null); setAdminTab(tab); }} waiting={pendingBusinesses.length + activeBusinesses.filter((business) => business.changes?.status === 'pending').length} reports={(adminStats?.openReports || 0) + (adminStats?.pendingClaims || 0)} onLogout={doLogout} />}
+        {role === 'admin' && <AdminSidebar active={adminTab} onSelect={(tab) => { setAdminForm(null); setAdminTab(tab); }} waiting={pendingBusinesses.length + activeBusinesses.filter((business) => business.changes?.status === 'pending').length} reports={(adminStats?.openReports || 0) + (adminStats?.pendingClaims || 0)} messages={adminStats?.openMessages || 0} onLogout={doLogout} />}
       <div className="min-w-0 flex-1 bg-[#f1f1ee]">
         {/* Top App Bar Component */}
         <Header
@@ -392,6 +393,8 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
               <AdminReviewsTab onOpenBusiness={openBusiness} onOpenPerson={openPerson} showToast={showToast} />
             ) : adminTab === 'leads' ? (
               <AdminLeadsTab onOpenBusiness={openBusiness} onOpenPerson={openPerson} />
+            ) : adminTab === 'messages' ? (
+              <AdminMessagesTab onChanged={() => void loadAdminStats().then(setAdminStats).catch(() => {})} />
             ) : (
               <CategoryManager onMessage={showToast} />
             )

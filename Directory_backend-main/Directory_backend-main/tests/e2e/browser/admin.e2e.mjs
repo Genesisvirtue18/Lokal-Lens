@@ -180,5 +180,21 @@ await home("Activity");
 await check("activity log lists what was just done", async () => { const text = await t.text(); await t.shot("admin_activity"); return /Approved listing|Suspended listing|Deleted a review|Approved a claim/i.test(text); });
 await check("CSV exports download", async () => { for (const p of ["/admin/export/businesses", "/admin/export/users"]) { const r = await fetch("http://localhost:5100/api/v1" + p, { headers: { Authorization: `Bearer ${tok}` } }); if (r.status !== 200 || !(r.headers.get("content-type") || "").includes("csv")) throw new Error(p + " " + r.status); } return true; });
 
+console.log("\nContact page: a message reaches the admin panel");
+await check("the Contact form sends a message and shows a thank-you", async () => {
+  await t.goto("/contact", 3500);
+  await t.fill("input[name=name]", "Asha Rao"); await t.fill("input[name=email]", "asha@e2e.test"); await t.fill("textarea[name=message]", "Please correct the opening hours of my listing.");
+  await t.click("Send message"); const ok = await t.waitText("Thanks, we got your message", 8000); await t.shot("contact_sent");
+  const cards = await t.ev("(document.querySelector('main section ul')||{}).innerText || ''");
+  return ok && /Call now/.test(cards) && !/77060/.test(cards); // the small cards show a Call now button, not the number
+});
+await check("Contact messages tab lists it, and Mark as done moves it out of the waiting list", async () => {
+  await home("Contact messages");
+  const listed = await t.waitText("Please correct the opening hours", 8000); await t.shot("admin_messages");
+  if (!listed) return false;
+  await t.click("Mark as done"); await sleep(2000);
+  return /Nothing waiting/.test(await t.text());
+});
+
 console.log("\nconsole/native-dialog errors during run:", t.errors);
 t.close(); const f = summary(); process.exit(f ? 1 : 0);
