@@ -11,12 +11,13 @@ import DirectoryMapView from "@/components/DirectoryMapView";
 import FilterDialog from "@/components/FilterDialog";
 import AreaPicker from "@/components/AreaPicker";
 import { Button, cx } from "@/components/ds";
-import { absoluteSiteUrl, buildBreadcrumbJsonLd, buildDirectoryJsonLd, jsonLdString } from "@/lib/business-schema";
+import { absoluteSiteUrl, buildBreadcrumbJsonLd, buildDirectoryJsonLd, buildSiteJsonLd, jsonLdString } from "@/lib/business-schema";
 
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
   const hasSearchState = Object.keys(params || {}).some(key => !["limit", "view"].includes(key));
-  return { title: "Find Local Businesses Near You | Lokal Lens", description: "Search local businesses by category, city and distance. Compare doctors, dentists, salons, restaurants and more, with phone numbers, photos, reviews and opening hours.", alternates: { canonical: absoluteSiteUrl("/directory") }, ...(hasSearchState ? { robots: { index: false, follow: true } } : {}) };
+  // This page is what lokallens.co opens, so the main address ("/") is the one search engines should index.
+  return { title: "Find Local Businesses Near You | Lokal Lens", description: "Search local businesses by category, city and distance. Compare doctors, dentists, salons, restaurants and more, with phone numbers, photos, reviews and opening hours.", alternates: { canonical: absoluteSiteUrl("/") }, ...(hasSearchState ? { robots: { index: false, follow: true } } : {}) };
 }
 
 function urlWith(params, changes = {}) {
@@ -119,6 +120,7 @@ export default async function DirectoryPage({ searchParams, routeCity, routeCity
   const cityLabel = cityName ? cityName.split(",").at(-1).trim() : "";
 
   return <main className="min-h-screen bg-[#f1f1ee] text-[#101115]">
+    {!routeCity && !routeCategory && buildSiteJsonLd().map((schema) => <script key={schema["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(schema) }} />)}
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(directorySchema) }} />
     {breadcrumbSchema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />}
     <SiteHeader variant="compact" active="explore" cities={cityItems} city={cityName || ""} cityBasePath="/directory" query={params?.q || ""} />

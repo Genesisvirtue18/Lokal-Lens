@@ -12,7 +12,6 @@ const MAX_PAGES = 450;
 export default async function sitemap() {
   const entries = [
     { url: absoluteSiteUrl("/"), changeFrequency: "daily", priority: 1 },
-    { url: absoluteSiteUrl("/directory"), changeFrequency: "daily", priority: 0.9 },
     { url: absoluteSiteUrl("/categories"), changeFrequency: "weekly", priority: 0.8 },
     { url: absoluteSiteUrl("/offers"), changeFrequency: "daily", priority: 0.6 },
     { url: absoluteSiteUrl("/quote"), changeFrequency: "monthly", priority: 0.5 },
