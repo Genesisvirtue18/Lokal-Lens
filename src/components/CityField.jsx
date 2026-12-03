@@ -20,7 +20,7 @@ function loadCities() {
  * A city box that is both a text field and a dropdown: it shows the cities that have listings, narrows them as you type,
  * and fills the box when one is chosen. It still submits as a normal form field named `name`, so it works inside a plain GET form.
  */
-export default function CityField({ cities = [], name = "city", defaultValue = "", onValueChange, placeholder = "City", className = "", inputClassName = "", align = "right", allLabel = "All cities", width }) {
+export default function CityField({ cities = [], name = "city", defaultValue = "", onValueChange, placeholder = "City", className = "", inputClassName = "", align = "right", allLabel = "All cities", width, clearable = false, onClear }) {
   const listId = useId();
   const box = useRef(null);
   const [value, setValue] = useState(defaultValue);
@@ -81,6 +81,7 @@ export default function CityField({ cities = [], name = "city", defaultValue = "
         onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
         style={{ height: 24, lineHeight: "24px", padding: 0 }} className={cx("min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#6e7079]", inputClassName)}
       />
+      {clearable && value ? <button type="button" aria-label="Clear city" title="Clear city" onMouseDown={(event) => event.preventDefault()} onClick={() => { commit(""); onClear?.(); }} className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#6e7079] transition-colors hover:bg-[#ecebe7] hover:text-[#101115]"><X size={14} aria-hidden="true" /></button> : null}
       <button type="button" tabIndex={-1} aria-label="Show cities" onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen((current) => !current)} className="grid h-6 w-6 shrink-0 place-items-center text-[#4a4c55] hover:text-[#101115]"><ChevronDown size={18} aria-hidden="true" className={cx("block transition-transform", open && "rotate-180")} /></button>
       {open && (
         <div className={cx("absolute top-full z-50 mt-3 flex max-h-[360px] w-[280px] flex-col overflow-hidden rounded-[14px] border border-[#dcdbd5] bg-white shadow-[0_12px_32px_rgba(16,17,21,.14)]", align === "right" ? "right-0" : "left-0")}>

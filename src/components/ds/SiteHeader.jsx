@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, Heart, LayoutDashboard, LayoutGrid, LogIn, LogOut, MapPin, Menu, MessageCircleQuestion, Plus, Search, Store, Tag, User, X } from "lucide-react";
 import { BarContainer, Button, IconButton, Logo, cx } from "@/components/ds";
@@ -62,15 +63,23 @@ function MoreMenu({ active, signedIn }) {
 }
 
 function InlineSearch({ query = "", city = "", cities = [] }) {
+  const form = useRef(null);
+  const input = useRef(null);
+  const [text, setText] = useState(query);
+  // Clearing something that is already applied to the results (it came from the address) shows everything again straight away.
+  const resubmit = () => setTimeout(() => form.current?.requestSubmit(), 0);
+  const clearText = () => { flushSync(() => setText("")); input.current?.focus(); if (query) form.current?.requestSubmit(); };
   return (
-    <form action="/directory" method="get" role="search" className="flex h-12 w-full items-center rounded-full border border-[#bdbcb5] bg-white pl-4 pr-3 transition-shadow focus-within:border-[#002fa7] focus-within:ring-2 focus-within:ring-[#002fa7]/20">
-      <button type="submit" aria-label="Search" className="grid shrink-0 place-items-center text-[#002fa7] transition-colors hover:text-[#00248a]"><Search size={18} aria-hidden="true" /></button>
-      <input name="q" defaultValue={query} placeholder="Search" aria-label="Search for a business or service" className="ml-[10px] min-w-0 flex-1 bg-transparent text-[16px] leading-6 text-[#101115] outline-none placeholder:text-[#6e7079]" />
-      <span className="mx-3 h-5 w-px shrink-0 bg-[#dcdbd5]" aria-hidden="true" />
-      <span className="flex shrink-0 items-center" style={{ gap: 8 }}>
+    <form ref={form} action="/directory" method="get" role="search" className="flex h-12 w-full items-center rounded-full border border-[#bdbcb5] bg-white pl-4 pr-1.5 transition-shadow focus-within:border-[#002fa7] focus-within:ring-2 focus-within:ring-[#002fa7]/20">
+      <Search size={18} className="shrink-0 text-[#002fa7]" aria-hidden="true" />
+      <input ref={input} name="q" value={text} onChange={(event) => setText(event.target.value)} placeholder="Search" aria-label="Search for a business or service" className="ml-[10px] min-w-0 flex-1 bg-transparent text-[16px] leading-6 text-[#101115] outline-none placeholder:text-[#6e7079]" />
+      {text ? <button type="button" onClick={clearText} aria-label="Clear search" title="Clear search" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[#6e7079] transition-colors hover:bg-[#ecebe7] hover:text-[#101115]"><X size={14} aria-hidden="true" /></button> : null}
+      <span className="mx-2 h-5 w-px shrink-0 bg-[#dcdbd5]" aria-hidden="true" />
+      <span className="flex shrink-0 items-center" style={{ gap: 6 }}>
         <MapPin size={16} className="shrink-0 text-[#002fa7]" aria-hidden="true" />
-        <CityField name="city" defaultValue={city} cities={cities} width="clamp(100px, 10vw, 150px)" className="gap-1" inputClassName="text-[16px] text-[#101115]" />
+        <CityField name="city" defaultValue={city} cities={cities} width="clamp(96px, 9vw, 140px)" className="gap-1" inputClassName="text-[16px] text-[#101115]" clearable onClear={city ? resubmit : undefined} />
       </span>
+      <button type="submit" className="ml-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#002fa7] px-4 font-display text-[14px] font-medium text-white transition-colors hover:bg-[#00248a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#002fa7]/40 focus-visible:ring-offset-2"><Search size={15} className="sm:hidden" aria-hidden="true" /><span className="hidden sm:inline">Search</span><span className="sr-only sm:hidden">Search</span></button>
     </form>
   );
 }
@@ -89,7 +98,7 @@ export default function SiteHeader({ active = "", cities = [], city = "", query 
         <div className="flex h-16 items-center gap-3 lg:h-20 lg:gap-6">
           <Link href="/" aria-label="Lokal Lens home" className="shrink-0"><Logo /></Link>
 
-          <div className="hidden min-w-0 flex-1 justify-center lg:flex"><div className="w-full" style={{ maxWidth: 560 }}><InlineSearch query={query} city={city} cities={cities} /></div></div>
+          <div className="hidden min-w-0 flex-1 justify-center lg:flex"><div className="w-full" style={{ maxWidth: 640 }}><InlineSearch key={`${query}|${city}`} query={query} city={city} cities={cities} /></div></div>
 
           <nav aria-label="Primary" className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
             <Link href={city ? `/directory?city=${encodeURIComponent(city)}` : "/directory"} aria-current={active === "explore" ? "page" : undefined} className={cx("flex h-10 items-center whitespace-nowrap rounded-[10px] px-3 font-display text-[15px] font-medium leading-5 transition-colors hover:bg-white", active === "explore" ? "text-[#002fa7]" : "text-[#101115]")}>All businesses</Link>
@@ -103,7 +112,7 @@ export default function SiteHeader({ active = "", cities = [], city = "", query 
           </div>
         </div>
 
-        <div className="pb-3 lg:hidden"><InlineSearch query={query} city={city} cities={cities} /></div>
+        <div className="pb-3 lg:hidden"><InlineSearch key={`${query}|${city}`} query={query} city={city} cities={cities} /></div>
       </BarContainer>
 
       {menuOpen && (
