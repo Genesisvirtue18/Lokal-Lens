@@ -20,7 +20,7 @@ function loadCities() {
  * A city box that is both a text field and a dropdown: it shows the cities that have listings, narrows them as you type,
  * and fills the box when one is chosen. It still submits as a normal form field named `name`, so it works inside a plain GET form.
  */
-export default function CityField({ cities = [], name = "city", defaultValue = "", onValueChange, placeholder = "City", className = "", inputClassName = "", align = "right", allLabel = "All cities", width, clearable = false, onClear }) {
+export default function CityField({ cities = [], name = "city", defaultValue = "", onValueChange, placeholder = "City", className = "", inputClassName = "", align = "right", allLabel = "All cities", width, clearable = false, onClear, onCommit }) {
   const listId = useId();
   const box = useRef(null);
   const [value, setValue] = useState(defaultValue);
@@ -51,7 +51,7 @@ export default function CityField({ cities = [], name = "city", defaultValue = "
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, value, all]);
 
-  function commit(next) { setValue(next); setTyped(""); setFilter(""); setOpen(false); setActive(-1); onValueChange?.(next); }
+  function commit(next) { setValue(next); setTyped(""); setFilter(""); setOpen(false); setActive(-1); onValueChange?.(next); onCommit?.(next); }
   // Leaving the box: text that is exactly a city (any capitals) becomes that city; a single match is taken; anything else stays as typed.
   function settle() {
     const term = value.trim().toLowerCase();
