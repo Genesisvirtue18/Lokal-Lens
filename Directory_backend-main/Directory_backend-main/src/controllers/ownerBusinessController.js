@@ -44,7 +44,7 @@ export const ownerLeads = () => async (req, res, next) => {
     const businesses = await Business.find({ owner: req.user.id, deletedAt: null }).select('_id').lean();
     const businessIds = businesses.map(item => item._id);
     const items = businessIds.length
-      ? await Lead.find({ business: { $in: businessIds } }).populate('business', 'name').sort('-createdAt').limit(100).lean()
+      ? await Lead.find({ business: { $in: businessIds } }).populate('business', 'name').sort('-createdAt').limit(1000).lean()
       : [];
     sendSuccess(res, 'Business inquiries retrieved successfully', { items });
   } catch (error) { next(error); }
