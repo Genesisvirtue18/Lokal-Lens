@@ -92,9 +92,16 @@ function SavedCard({ business, onRemove }: { business: SavedBusiness; onRemove: 
   const place = [business.address?.locality, business.address?.city].filter(Boolean).join(', ');
   return (
     <article className="flex flex-col overflow-hidden rounded-[14px] border border-[#dcdbd5] bg-white transition-shadow hover:shadow-[0_6px_18px_rgba(16,17,21,.08)]">
-      <Link href={listingHref(business.slug)} className="relative block aspect-[16/10] bg-[#e4e3de]" tabIndex={-1} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo ? <img src={optimizedImage(photo, 560)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-contain" /> : <span className="absolute inset-0 grid place-items-center text-[#6e7079]"><Store size={26} aria-hidden="true" /></span>}
+      <Link href={listingHref(business.slug)} className="relative block aspect-[16/10] overflow-hidden bg-[#e4e3de]" tabIndex={-1} aria-hidden="true">
+        {photo ? (
+          <>
+            {/* The whole photo is shown; a soft blurred copy fills the space around it. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={optimizedImage(photo, 200)} alt="" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={optimizedImage(photo, 560)} alt="" loading="lazy" className="relative h-full w-full object-contain" />
+          </>
+        ) : <span className="absolute inset-0 grid place-items-center text-[#6e7079]"><Store size={26} aria-hidden="true" /></span>}
         {business.verificationStatus === 'verified' && <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#2b7a26] shadow-sm">Verified</span>}
       </Link>
       <div className="flex flex-1 flex-col gap-1.5 p-3">
@@ -104,7 +111,7 @@ function SavedCard({ business, onRemove }: { business: SavedBusiness; onRemove: 
         <div className="mt-auto flex gap-1.5 pt-2">
           {business.phone && <a href={`tel:${business.phone}`} aria-label={`Call ${business.name}`} title="Call" className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[#002fa7] font-display text-[12px] font-medium text-white hover:bg-[#00248a]"><Phone size={13} aria-hidden="true" />Call</a>}
           <Link href={listingHref(business.slug)} className="inline-flex h-8 flex-1 items-center justify-center rounded-[8px] border border-[#dcdbd5] font-display text-[12px] font-medium hover:border-[#101115]">View</Link>
-          <button type="button" onClick={onRemove} aria-label={`Remove ${business.name} from saved`} title="Remove from saved" className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] text-[#b42318] hover:border-[#b42318] hover:bg-[#fff6f5]"><Heart size={14} className="fill-current" aria-hidden="true" /></button>
+          <button type="button" onClick={onRemove} aria-label={`Remove ${business.name} from saved`} title="Remove from saved" className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[8px] border border-[#f1c9c4] px-2.5 font-display text-[12px] font-medium text-[#b42318] hover:bg-[#fff6f5]"><Trash2 size={13} aria-hidden="true" />Remove</button>
         </div>
       </div>
     </article>
@@ -125,6 +132,9 @@ export default function CustomerApp() {
   const [savedSearch, setSavedSearch] = useState('');
   const [inquiryFilter, setInquiryFilter] = useState<'all' | InquiryState>('all');
   const [reviewFilter, setReviewFilter] = useState<'all' | 'replied'>('all');
+  const [reviewStar, setReviewStar] = useState(0);
+  const [reviewSearch, setReviewSearch] = useState('');
+  const [reviewSort, setReviewSort] = useState<'new' | 'high' | 'low' | 'name'>('new');
   const [page, setPage] = useState(1);
 
   const showToast = useCallback((message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3500); }, []);
@@ -235,28 +245,78 @@ export default function CustomerApp() {
     }
 
     if (tab === 'reviews') {
-      const list = reviews.filter((review) => reviewFilter === 'all' || Boolean(review.reply));
+      const term = reviewSearch.trim().toLowerCase();
+      const stamp = (review: MyReview) => new Date(review.createdAt || 0).getTime();
+      const list = reviews
+        .filter((review) => (!reviewStar || Math.round(review.rating) === reviewStar) && (reviewFilter === 'all' || Boolean(review.reply)) && (!term || `${review.businessName} ${review.comment || ''}`.toLowerCase().includes(term)))
+        .sort((a, b) => (reviewSort === 'high' ? b.rating - a.rating || stamp(b) - stamp(a) : reviewSort === 'low' ? a.rating - b.rating || stamp(b) - stamp(a) : reviewSort === 'name' ? a.businessName.localeCompare(b.businessName) : stamp(b) - stamp(a)));
       const per = 6; const pageCount = Math.max(1, Math.ceil(list.length / per)); const current = Math.min(page, pageCount);
+      const starRows = [5, 4, 3, 2, 1].map((n) => ({ star: n, value: reviews.filter((review) => Math.round(review.rating) === n).length, colour: n === 5 ? CHART.green : n === 4 ? CHART.lime : n === 3 ? CHART.amber : n === 2 ? '#f08a4b' : CHART.coral }));
+      const repliedCount = reviews.filter((review) => review.reply).length;
+      const rated = [...reviews].sort((a, b) => b.rating - a.rating || stamp(b) - stamp(a)).slice(0, 6);
+      const pickStar = (n: number) => { setReviewStar((currentStar) => (currentStar === n ? 0 : n)); setPage(1); };
+      const clearAll = () => { setReviewStar(0); setReviewFilter('all'); setReviewSearch(''); setPage(1); };
+      const filtering = reviewStar > 0 || reviewFilter !== 'all' || Boolean(term);
       return reviews.length === 0
         ? <Empty icon={Star} title="You haven’t reviewed anyone yet" text="Reviews you write appear here. Your feedback helps other people choose and helps businesses improve." action={<Link href="/directory" className={primaryLink}>Find a business to review</Link>} />
         : (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter reviews">{chip(reviewFilter === 'all', () => { setReviewFilter('all'); setPage(1); }, 'All', reviews.length)}{chip(reviewFilter === 'replied', () => { setReviewFilter('replied'); setPage(1); }, 'Business replied', reviews.filter((r) => r.reply).length, CHART.green)}</div>
-            <ul className="dash-stagger flex flex-col gap-2.5">{list.slice((current - 1) * per, current * per).map((review) => (
-              <li key={review.id} className="flex flex-col gap-2.5 rounded-[14px] border border-[#dcdbd5] bg-white p-3.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0"><Link href={listingHref(review.slug)} className="font-display text-[14px] font-semibold leading-5 hover:text-[#002fa7]">{review.businessName}</Link>{review.area && <p className="text-[12px] leading-4 text-[#6e7079]">{review.area}</p>}</div>
-                  <div className="flex items-center gap-2"><Stars value={review.rating} /><span className="text-[12px] text-[#6e7079]">{when(review.createdAt)}</span></div>
-                </div>
-                {review.comment ? <p className="text-[13px] leading-5">{review.comment}</p> : <p className="text-[13px] italic text-[#6e7079]">Rating only, no comment.</p>}
-                {review.reply && <div className="rounded-[10px] bg-[#e7f4e5] px-3 py-2"><p className="text-[12px] font-medium text-[#2b7a26]">Reply from the business{review.reply.createdAt ? ` · ${when(review.reply.createdAt)}` : ''}</p><p className="mt-0.5 text-[13px] leading-5">{review.reply.text}</p></div>}
-                {!review.live && <p className="text-[12px] text-[#6e7079]">This listing is currently not public.</p>}
-                <div className="flex flex-wrap gap-2">
-                  {review.live && <Link href={`${listingHref(review.slug)}#customer-reviews`} className={outlineBtn}>Edit review</Link>}
-                  <button type="button" onClick={() => void deleteReview(review)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 font-display text-[13px] font-medium text-[#b42318] hover:bg-[#fff6f5]"><Trash2 size={14} aria-hidden="true" />Delete</button>
-                </div>
-              </li>
-            ))}</ul>
+            <section className="dash-stagger grid gap-3 lg:grid-cols-3" aria-label="Review charts">
+              <Card title="Ratings you gave" note="Tap a row to see only those reviews">
+                <div className="flex items-center gap-3 rounded-[12px] bg-[#f7f7f4] px-3.5 py-2.5"><p className="text-[30px] font-semibold leading-9 tracking-[-0.02em] tabular-nums">{average.toFixed(1)}</p><div className="flex flex-col gap-0.5"><Stars value={Math.round(average)} size={15} /><p className="text-[12px] leading-4 text-[#6e7079]">average of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</p></div></div>
+                <ul className="flex flex-1 flex-col justify-between gap-1">
+                  {starRows.map((row) => (
+                    <li key={row.star}><button type="button" onClick={() => pickStar(row.star)} aria-pressed={reviewStar === row.star} title={reviewStar === row.star ? 'Show all stars again' : `Show only ${row.star} star reviews`} className={cx('grid w-full grid-cols-[28px_1fr_52px] items-center gap-3 rounded-[8px] px-2 py-1 text-left text-[13px] transition-colors hover:bg-[#f7f7f4]', reviewStar === row.star && 'bg-[#f3f6fd] ring-1 ring-[#002fa7]/30', reviewStar > 0 && reviewStar !== row.star && 'opacity-45')}>
+                      <span className="text-[#4a4c55]">{row.star} ★</span>
+                      <span className="h-2.5 overflow-hidden rounded-full bg-[#ecebe7]"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(row.value / reviews.length) * 100}%`, background: row.colour }} /></span>
+                      <span className="text-right tabular-nums"><strong className="font-semibold">{row.value}</strong><span className="ml-1 text-[12px] text-[#6e7079]">{Math.round((row.value / reviews.length) * 100)}%</span></span>
+                    </button></li>
+                  ))}
+                </ul>
+              </Card>
+              <Card title="Did businesses reply?" note="To the reviews you wrote">
+                <div className="flex flex-1 flex-col justify-center"><Donut stacked slices={[{ label: 'Replied', value: repliedCount, colour: CHART.green }, { label: 'No reply yet', value: reviews.length - repliedCount, colour: CHART.amber }]} centreLabel="Reviews" emptyText="No reviews yet." /></div>
+              </Card>
+              <Card title="Businesses you rated" note="Best rated first. Tap one to see its review">
+                <ul className="flex flex-1 flex-col justify-between gap-2">
+                  {rated.map((review) => (
+                    <li key={review.id}><button type="button" onClick={() => { setReviewSearch(review.businessName); setReviewStar(0); setReviewFilter('all'); setPage(1); }} className="flex w-full flex-col gap-1 rounded-[8px] px-2 py-1 text-left hover:bg-[#f7f7f4]">
+                      <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-[13px] font-semibold leading-4" title={review.businessName}>{review.businessName}</span><span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-semibold tabular-nums">{review.rating}<Star size={11} className="fill-[#f2a93b] text-[#f2a93b]" aria-hidden="true" /></span></span>
+                      <span className="h-2 overflow-hidden rounded-full bg-[#ecebe7]"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(review.rating / 5) * 100}%`, background: review.rating >= 5 ? CHART.green : review.rating >= 4 ? CHART.lime : review.rating >= 3 ? CHART.amber : CHART.coral }} /></span>
+                    </button></li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by stars">
+                <button type="button" onClick={() => { setReviewStar(0); setPage(1); }} aria-pressed={reviewStar === 0} className={cx('inline-flex h-8 items-center rounded-full border px-3 font-display text-[13px] font-medium', reviewStar === 0 ? 'border-[#002fa7] bg-[#e6ebf7] text-[#002fa7]' : 'border-[#dcdbd5] bg-white hover:border-[#101115]')}>All stars</button>
+                {starRows.map((row) => <button key={row.star} type="button" onClick={() => pickStar(row.star)} aria-pressed={reviewStar === row.star} className={cx('inline-flex h-8 items-center gap-1 rounded-full border px-3 font-display text-[13px] font-medium', reviewStar === row.star ? 'border-[#002fa7] bg-[#e6ebf7] text-[#002fa7]' : 'border-[#dcdbd5] bg-white hover:border-[#101115]')}>{row.star}<Star size={12} className="fill-[#f2a93b] text-[#f2a93b]" aria-hidden="true" /><span className="tabular-nums text-[#6e7079]">{row.value}</span></button>)}
+              </div>
+              {chip(reviewFilter === 'replied', () => { setReviewFilter((currentFilter) => (currentFilter === 'replied' ? 'all' : 'replied')); setPage(1); }, 'Business replied', repliedCount, CHART.green)}
+              <label className="ml-auto flex h-9 w-full items-center gap-2 rounded-[10px] border border-[#dcdbd5] bg-white px-3 focus-within:border-[#002fa7] sm:w-60"><Search size={15} className="shrink-0 text-[#6e7079]" aria-hidden="true" /><input value={reviewSearch} onChange={(event) => { setReviewSearch(event.target.value); setPage(1); }} placeholder="Search business or review" aria-label="Search your reviews" className="w-full bg-transparent text-[13px] outline-none placeholder:text-[#9a9ba3]" /></label>
+              <select aria-label="Sort reviews" value={reviewSort} onChange={(event) => { setReviewSort(event.target.value as typeof reviewSort); setPage(1); }} className="h-9 rounded-[10px] border border-[#dcdbd5] bg-white px-2.5 text-[13px]"><option value="new">Newest first</option><option value="high">Highest rating</option><option value="low">Lowest rating</option><option value="name">Business A to Z</option></select>
+            </div>
+            {filtering && <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#e6ebf7] px-3 py-2 text-[12px] text-[#002fa7]"><span>Showing {list.length} of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span><button type="button" onClick={clearAll} className="font-display font-semibold hover:underline">Clear filters</button></p>}
+
+            {list.length === 0 ? <p className="rounded-[14px] border border-dashed border-[#bdbcb5] bg-white px-4 py-8 text-center text-[13px] text-[#6e7079]">No review matches these filters.</p> : (
+              <ul className="dash-stagger flex flex-col gap-2.5">{list.slice((current - 1) * per, current * per).map((review) => (
+                <li key={review.id} className="flex flex-col gap-2.5 rounded-[14px] border border-[#dcdbd5] bg-white p-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0"><Link href={listingHref(review.slug)} className="font-display text-[14px] font-semibold leading-5 hover:text-[#002fa7]">{review.businessName}</Link>{review.area && <p className="text-[12px] leading-4 text-[#6e7079]">{review.area}</p>}</div>
+                    <div className="flex items-center gap-2"><Stars value={review.rating} /><span className="text-[12px] text-[#6e7079]">{when(review.createdAt)}</span></div>
+                  </div>
+                  {review.comment ? <p className="text-[13px] leading-5">{review.comment}</p> : <p className="text-[13px] italic text-[#6e7079]">Rating only, no comment.</p>}
+                  {review.reply && <div className="rounded-[10px] bg-[#e7f4e5] px-3 py-2"><p className="text-[12px] font-medium text-[#2b7a26]">Reply from the business{review.reply.createdAt ? ` · ${when(review.reply.createdAt)}` : ''}</p><p className="mt-0.5 text-[13px] leading-5">{review.reply.text}</p></div>}
+                  {!review.live && <p className="text-[12px] text-[#6e7079]">This listing is currently not public.</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {review.live && <Link href={`${listingHref(review.slug)}#customer-reviews`} className={outlineBtn}>Edit review</Link>}
+                    <button type="button" onClick={() => void deleteReview(review)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 font-display text-[13px] font-medium text-[#b42318] hover:bg-[#fff6f5]"><Trash2 size={14} aria-hidden="true" />Delete review</button>
+                  </div>
+                </li>
+              ))}</ul>
+            )}
             <Pager page={current} pageCount={pageCount} total={list.length} per={per} onPage={setPage} />
           </div>
         );
