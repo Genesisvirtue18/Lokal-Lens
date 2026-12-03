@@ -47,7 +47,7 @@ export async function recordBusinessView(id) {
   return body.data;
 }
 export async function submitBusinessLead(id, payload) {
-  // Anyone can send an inquiry. When signed in, it is also linked to the account so it shows under "My inquiries".
+  // Anyone can send an inquiry. When signed in, the form is pre-filled with the account details and the inquiry is linked to the account.
   let token = "";
   try { token = localStorage.getItem("directflow_access_token") || ""; } catch { /* no token */ }
   const response = await fetch(`${baseUrl}/businesses/${encodeURIComponent(id)}/leads`, {

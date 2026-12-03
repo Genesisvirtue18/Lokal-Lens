@@ -1,9 +1,9 @@
 "use client";
 
 import Link from 'next/link';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Heart, LayoutDashboard, LogOut, MapPin, MessageSquare, Phone, Search, Settings, Star, Store, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Heart, LayoutDashboard, LogOut, MapPin, MessageSquare, Pencil, Phone, Search, Settings, Star, Store, Trash2, X } from 'lucide-react';
 import { Logo, cx } from '@/components/ds';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { optimizedImage } from '@/lib/images';
@@ -11,32 +11,21 @@ import { logout, request } from './api';
 import { OwnerAccountTab, OwnerUser } from './components/OwnerAccountTab';
 import { CHART, Donut } from './components/charts';
 
-type Tab = 'overview' | 'saved' | 'reviews' | 'inquiries' | 'account';
+type Tab = 'overview' | 'saved' | 'reviews' | 'account';
 type SavedBusiness = { _id: string; name: string; slug?: string; category?: { name?: string }; address?: { city?: string; locality?: string }; images?: string[]; logo?: string; averageRating?: number; reviewCount?: number; verificationStatus?: string; phone?: string };
 type MyReview = { id: string; businessId: string; businessName: string; slug?: string; live: boolean; area: string; rating: number; comment: string; createdAt?: string; reply: { text: string; createdAt?: string } | null };
-type MyInquiry = { id: string; service: string; message: string; status: 'new' | 'contacted' | 'converted'; withdrawn?: boolean; replies?: { text: string; createdAt?: string }[]; createdAt?: string; business: { id: string; name: string; slug?: string; phone?: string; city?: string; live: boolean } | null };
-type InquiryState = 'new' | 'contacted' | 'converted' | 'withdrawn';
 
 const SAVED_KEY = 'lokal-lens-saved-businesses';
 const TABS: { id: Tab; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'saved', label: 'Saved', icon: Heart },
   { id: 'reviews', label: 'My reviews', icon: Star },
-  { id: 'inquiries', label: 'My inquiries', icon: MessageSquare },
   { id: 'account', label: 'Account', icon: Settings },
 ];
 const SUBTITLE: Record<Tab, string> = {
   overview: '', saved: 'Businesses you kept for later, on every device you sign in from.', reviews: 'What you told others about the businesses you used.',
-  inquiries: 'Follow every message you sent and see how each business answered.', account: '',
+  account: '',
 };
-// How an inquiry looks to the customer.
-const LOOK: Record<InquiryState, { label: string; dot: string; pill: string }> = {
-  new: { label: 'Sent', dot: CHART.amber, pill: 'border-[#f0dcae] bg-[#fbf0d9] text-[#8a5a00]' },
-  contacted: { label: 'Business responded', dot: CHART.blue, pill: 'border-[#c9d4f0] bg-[#e6ebf7] text-[#002fa7]' },
-  converted: { label: 'Completed', dot: CHART.green, pill: 'border-[#c5e3c1] bg-[#e7f4e5] text-[#2b7a26]' },
-  withdrawn: { label: 'Withdrawn', dot: '#9a9ba3', pill: 'border-[#dcdbd5] bg-[#f1f1ee] text-[#6e7079]' },
-};
-const stateOf = (item: MyInquiry): InquiryState => (item.withdrawn ? 'withdrawn' : item.status);
 const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; };
 const when = (value?: string) => { try { return new Date(value || '').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 const listingHref = (slug?: string) => slug ? `/directory/${slug}` : '/directory';
@@ -125,14 +114,13 @@ export default function CustomerApp() {
   const [user, setUser] = useState<OwnerUser | null>(null);
   const [saved, setSaved] = useState<SavedBusiness[]>([]);
   const [reviews, setReviews] = useState<MyReview[]>([]);
-  const [inquiries, setInquiries] = useState<MyInquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState('');
   const [savedSearch, setSavedSearch] = useState('');
-  const [inquiryFilter, setInquiryFilter] = useState<'all' | InquiryState>('all');
   const [reviewFilter, setReviewFilter] = useState<'all' | 'replied'>('all');
   const [reviewStar, setReviewStar] = useState(0);
+  const [openReviewId, setOpenReviewId] = useState('');
   const [reviewSearch, setReviewSearch] = useState('');
   const [reviewSort, setReviewSort] = useState<'new' | 'high' | 'low' | 'name'>('new');
   const [page, setPage] = useState(1);
@@ -157,12 +145,19 @@ export default function CustomerApp() {
       setUser(me.user || null);
       // Businesses saved on this device before signing in are added to the account once.
       try { const local = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]').map((item: { id?: string }) => item?.id).filter((id: unknown) => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id as string)); if (local.length) await request('/users/me/saved/sync', { method: 'POST', body: JSON.stringify({ ids: local.slice(0, 60) }) }); } catch { /* sync is best-effort */ }
-      const [s, r, i] = await Promise.all([request('/users/me/saved'), request('/users/me/reviews'), request('/users/me/inquiries')]);
-      setSaved(s.items || []); setReviews(r.items || []); setInquiries(i.items || []);
+      const [s, r] = await Promise.all([request('/users/me/saved'), request('/users/me/reviews')]);
+      setSaved(s.items || []); setReviews(r.items || []);
       mirrorSaved(s.items || []);
     } catch (error) { setLoadError(error instanceof Error ? error.message : 'Unable to load your account'); }
     finally { setLoading(false); }
   }, []);
+
+  useEffect(() => {
+    if (!openReviewId) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenReviewId(''); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [openReviewId]);
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab') as Tab | null;
@@ -182,12 +177,6 @@ export default function CustomerApp() {
     catch (error) { setSaved(before); mirrorSaved(before); showToast(error instanceof Error ? error.message : 'Unable to remove it'); }
   };
 
-  const withdrawInquiry = async (item: MyInquiry) => {
-    if (!(await confirm({ title: 'Withdraw this inquiry?', message: `${item.business?.name || 'The business'} will see that you withdrew it and can no longer reply.`, confirmLabel: 'Withdraw', tone: 'warning' }))) return;
-    try { await request(`/users/me/inquiries/${item.id}`, { method: 'DELETE' }); setInquiries((items) => items.map((row) => row.id === item.id ? { ...row, withdrawn: true } : row)); showToast('Inquiry withdrawn.'); }
-    catch (error) { showToast(error instanceof Error ? error.message : 'Unable to withdraw the inquiry'); }
-  };
-
   const deleteReview = async (review: MyReview) => {
     if (!(await confirm({ title: 'Delete your review?', message: `Your ${review.rating}-star review of “${review.businessName}” will be removed. You can write a new one later.`, confirmLabel: 'Delete review', tone: 'danger' }))) return;
     try { await request(`/users/me/reviews/${review.businessId}`, { method: 'DELETE' }); setReviews((items) => items.filter((item) => item.id !== review.id)); showToast('Your review was deleted.'); }
@@ -195,31 +184,9 @@ export default function CustomerApp() {
   };
 
   const first = (user?.name || '').split(/\s+/)[0];
-  const open = inquiries.filter((item) => !item.withdrawn);
-  const answered = open.filter((item) => item.status !== 'new').length;
-  const counts = useMemo(() => ({ all: inquiries.length, new: inquiries.filter((i) => stateOf(i) === 'new').length, contacted: inquiries.filter((i) => stateOf(i) === 'contacted').length, converted: inquiries.filter((i) => stateOf(i) === 'converted').length, withdrawn: inquiries.filter((i) => stateOf(i) === 'withdrawn').length }), [inquiries]);
+  const openReview = reviews.find((review) => review.id === openReviewId);
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0;
   const linkClass = 'flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 font-display text-[13px] font-medium text-[#4a4c55] transition-colors hover:bg-[#f1f1ee] hover:text-[#101115]';
-
-  const inquiryCard = (item: MyInquiry) => {
-    const state = stateOf(item);
-    return (
-      <li key={item.id} className="flex flex-col gap-2.5 rounded-[14px] border border-[#dcdbd5] bg-white p-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">{item.business ? <Link href={listingHref(item.business.slug)} className="font-display text-[14px] font-semibold leading-5 hover:text-[#002fa7]">{item.business.name}</Link> : <span className="font-display text-[14px] font-semibold">Business removed</span>}<p className="text-[12px] leading-4 text-[#6e7079]">{[item.service, item.business?.city, when(item.createdAt)].filter(Boolean).join(' · ')}</p></div>
-          <span className={cx('inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-semibold', LOOK[state].pill)}><span className="h-2 w-2 rounded-full" style={{ background: LOOK[state].dot }} aria-hidden="true" />{LOOK[state].label}</span>
-        </div>
-        <p className="whitespace-pre-line rounded-[10px] bg-[#f7f7f4] px-3 py-2 text-[13px] leading-5">{item.message}</p>
-        {(item.replies || []).map((reply, index) => <div key={index} className="rounded-[10px] border border-[#cfd9f3] bg-[#f3f6fd] px-3 py-2"><p className="text-[12px] font-medium text-[#002fa7]">Reply from {item.business?.name || 'the business'}{reply.createdAt ? ` · ${when(reply.createdAt)}` : ''}</p><p className="mt-0.5 whitespace-pre-line text-[13px] leading-5">{reply.text}</p></div>)}
-        {(!item.withdrawn || (item.business?.live && item.business.phone)) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {item.business?.live && item.business.phone && !item.withdrawn && <a href={`tel:${item.business.phone}`} title={`Call ${item.business.name}`} aria-label={`Call ${item.business.name}`} className={outlineBtn}><Phone size={14} aria-hidden="true" />Call</a>}
-            {!item.withdrawn && <button type="button" onClick={() => void withdrawInquiry(item)} className="inline-flex h-9 items-center rounded-[10px] px-3 font-display text-[13px] font-medium text-[#b42318] hover:bg-[#fff6f5]">Withdraw</button>}
-          </div>
-        )}
-      </li>
-    );
-  };
 
   const chip = (active: boolean, onClick: () => void, label: string, count: number, dot?: string) => (
     <button key={label} type="button" onClick={onClick} aria-pressed={active} className={cx('inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-display text-[13px] font-medium', active ? 'border-[#002fa7] bg-[#e6ebf7] text-[#002fa7]' : 'border-[#dcdbd5] bg-white hover:border-[#101115]')}>{dot && <span className="h-2 w-2 rounded-full" style={{ background: dot }} aria-hidden="true" />}{label}<span className="tabular-nums text-[#6e7079]">{count}</span></button>
@@ -250,7 +217,7 @@ export default function CustomerApp() {
       const list = reviews
         .filter((review) => (!reviewStar || Math.round(review.rating) === reviewStar) && (reviewFilter === 'all' || Boolean(review.reply)) && (!term || `${review.businessName} ${review.comment || ''}`.toLowerCase().includes(term)))
         .sort((a, b) => (reviewSort === 'high' ? b.rating - a.rating || stamp(b) - stamp(a) : reviewSort === 'low' ? a.rating - b.rating || stamp(b) - stamp(a) : reviewSort === 'name' ? a.businessName.localeCompare(b.businessName) : stamp(b) - stamp(a)));
-      const per = 6; const pageCount = Math.max(1, Math.ceil(list.length / per)); const current = Math.min(page, pageCount);
+      const per = 10; const pageCount = Math.max(1, Math.ceil(list.length / per)); const current = Math.min(page, pageCount);
       const starRows = [5, 4, 3, 2, 1].map((n) => ({ star: n, value: reviews.filter((review) => Math.round(review.rating) === n).length, colour: n === 5 ? CHART.green : n === 4 ? CHART.lime : n === 3 ? CHART.amber : n === 2 ? '#f08a4b' : CHART.coral }));
       const repliedCount = reviews.filter((review) => review.reply).length;
       const rated = [...reviews].sort((a, b) => b.rating - a.rating || stamp(b) - stamp(a)).slice(0, 6);
@@ -301,53 +268,49 @@ export default function CustomerApp() {
             {filtering && <p className="flex items-center justify-between gap-3 rounded-[10px] bg-[#e6ebf7] px-3 py-2 text-[12px] text-[#002fa7]"><span>Showing {list.length} of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span><button type="button" onClick={clearAll} className="font-display font-semibold hover:underline">Clear filters</button></p>}
 
             {list.length === 0 ? <p className="rounded-[14px] border border-dashed border-[#bdbcb5] bg-white px-4 py-8 text-center text-[13px] text-[#6e7079]">No review matches these filters.</p> : (
-              <ul className="dash-stagger flex flex-col gap-2.5">{list.slice((current - 1) * per, current * per).map((review) => (
-                <li key={review.id} className="flex flex-col gap-2.5 rounded-[14px] border border-[#dcdbd5] bg-white p-3.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0"><Link href={listingHref(review.slug)} className="font-display text-[14px] font-semibold leading-5 hover:text-[#002fa7]">{review.businessName}</Link>{review.area && <p className="text-[12px] leading-4 text-[#6e7079]">{review.area}</p>}</div>
-                    <div className="flex items-center gap-2"><Stars value={review.rating} /><span className="text-[12px] text-[#6e7079]">{when(review.createdAt)}</span></div>
-                  </div>
-                  {review.comment ? <p className="text-[13px] leading-5">{review.comment}</p> : <p className="text-[13px] italic text-[#6e7079]">Rating only, no comment.</p>}
-                  {review.reply && <div className="rounded-[10px] bg-[#e7f4e5] px-3 py-2"><p className="text-[12px] font-medium text-[#2b7a26]">Reply from the business{review.reply.createdAt ? ` · ${when(review.reply.createdAt)}` : ''}</p><p className="mt-0.5 text-[13px] leading-5">{review.reply.text}</p></div>}
-                  {!review.live && <p className="text-[12px] text-[#6e7079]">This listing is currently not public.</p>}
-                  <div className="flex flex-wrap gap-2">
-                    {review.live && <Link href={`${listingHref(review.slug)}#customer-reviews`} className={outlineBtn}>Edit review</Link>}
-                    <button type="button" onClick={() => void deleteReview(review)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 font-display text-[13px] font-medium text-[#b42318] hover:bg-[#fff6f5]"><Trash2 size={14} aria-hidden="true" />Delete review</button>
-                  </div>
-                </li>
-              ))}</ul>
+              <div className="overflow-hidden rounded-[16px] border border-[#dcdbd5] bg-white">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[860px] table-fixed border-collapse text-left text-[13px]">
+                    <colgroup><col className="w-[220px]" /><col className="w-[130px]" /><col /><col className="w-[130px]" /><col className="w-[104px]" /><col className="w-[116px]" /></colgroup>
+                    <thead className="bg-[#f7f7f4]"><tr>{['Business', 'Rating', 'Your review', 'Reply', 'Date', 'Actions'].map((title, index) => <th key={title} scope="col" className={cx('px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e7079]', index === 5 && 'text-right')}>{title}</th>)}</tr></thead>
+                    <tbody>
+                      {list.slice((current - 1) * per, current * per).map((review) => (
+                        <tr key={review.id} onClick={() => setOpenReviewId(review.id)} className="h-[60px] cursor-pointer border-t border-[#ecebe7] transition-colors hover:bg-[#fafaf8]">
+                          <td className="px-4 py-2"><p className="truncate font-display text-[13px] font-semibold leading-4" title={review.businessName}>{review.businessName}</p><p className="truncate text-[12px] leading-4 text-[#6e7079]">{review.area || 'Location not added'}</p></td>
+                          <td className="px-4 py-2"><span className="flex items-center gap-1.5"><Stars value={review.rating} /><span className="text-[12px] font-semibold tabular-nums">{review.rating}</span></span></td>
+                          <td className="px-4 py-2"><p className="truncate text-[13px] leading-4 text-[#4a4c55]" title={review.comment}>{review.comment || <span className="italic text-[#6e7079]">Rating only, no comment</span>}</p>{!review.live && <p className="text-[11px] leading-4 text-[#6e7079]">Listing not public</p>}</td>
+                          <td className="px-4 py-2"><span className={cx('inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-semibold', review.reply ? 'border-[#c5e3c1] bg-[#e7f4e5] text-[#2b7a26]' : 'border-[#f0dcae] bg-[#fbf0d9] text-[#8a5a00]')}><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: review.reply ? CHART.green : CHART.amber }} aria-hidden="true" />{review.reply ? 'Replied' : 'No reply yet'}</span></td>
+                          <td className="whitespace-nowrap px-4 py-2 text-[13px]">{when(review.createdAt)}</td>
+                          <td className="px-4 py-2" onClick={(event) => event.stopPropagation()}>
+                            <div className="ml-auto flex w-[96px] justify-end gap-1.5">
+                              <button type="button" onClick={() => setOpenReviewId(review.id)} title="Open review" aria-label={`Open your review of ${review.businessName}`} className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] bg-white text-[#4a4c55] hover:border-[#101115] hover:text-[#101115]"><Eye size={15} aria-hidden="true" /></button>
+                              {review.live ? <Link href={`${listingHref(review.slug)}#customer-reviews`} title="Edit review" aria-label={`Edit your review of ${review.businessName}`} className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] bg-white text-[#4a4c55] hover:border-[#101115] hover:text-[#101115]"><Pencil size={15} aria-hidden="true" /></Link> : <span className="h-8 w-8" />}
+                              <button type="button" onClick={() => void deleteReview(review)} title="Delete review" aria-label={`Delete your review of ${review.businessName}`} className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] bg-white text-[#6e7079] hover:border-[#b42318] hover:text-[#b42318]"><Trash2 size={15} aria-hidden="true" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
             <Pager page={current} pageCount={pageCount} total={list.length} per={per} onPage={setPage} />
           </div>
         );
     }
 
-    if (tab === 'inquiries') {
-      const list = inquiries.filter((item) => inquiryFilter === 'all' || stateOf(item) === inquiryFilter);
-      const per = 6; const pageCount = Math.max(1, Math.ceil(list.length / per)); const current = Math.min(page, pageCount);
-      return inquiries.length === 0
-        ? <Empty icon={MessageSquare} title="No inquiries yet" text="When you send an inquiry to a business while signed in, you can follow it here. Inquiries sent before you signed in aren’t linked to your account." action={<Link href="/directory" className={primaryLink}>Explore businesses</Link>} />
-        : (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter inquiries">
-              {chip(inquiryFilter === 'all', () => { setInquiryFilter('all'); setPage(1); }, 'All', counts.all)}
-              {(['new', 'contacted', 'converted', 'withdrawn'] as const).map((state) => chip(inquiryFilter === state, () => { setInquiryFilter(state); setPage(1); }, LOOK[state].label, counts[state], LOOK[state].dot))}
-            </div>
-            {list.length === 0 ? <p className="rounded-[14px] border border-dashed border-[#bdbcb5] bg-white px-4 py-8 text-center text-[13px] text-[#6e7079]">No inquiries with this status.</p> : <ul className="dash-stagger flex flex-col gap-2.5">{list.slice((current - 1) * per, current * per).map(inquiryCard)}</ul>}
-            <Pager page={current} pageCount={pageCount} total={list.length} per={per} onPage={setPage} />
-          </div>
-        );
-    }
-
     // overview
+    const repliedCount = reviews.filter((review) => review.reply).length;
     const tiles: { id: Tab; label: string; value: string; hint: string; icon: React.ComponentType<{ size?: number }>; colour: string }[] = [
       { id: 'saved', label: 'Saved businesses', value: String(saved.length), hint: 'Kept for later', icon: Heart, colour: CHART.coral },
-      { id: 'inquiries', label: 'Inquiries sent', value: String(inquiries.length), hint: counts.new ? `${counts.new} waiting for an answer` : inquiries.length ? 'All answered' : 'Contact a business', icon: MessageSquare, colour: CHART.blue },
-      { id: 'reviews', label: 'Reviews written', value: String(reviews.length), hint: reviews.some((r) => r.reply) ? `${reviews.filter((r) => r.reply).length} with a reply` : 'Helping others choose', icon: Star, colour: CHART.amber },
-      { id: 'inquiries', label: 'Answer rate', value: open.length ? `${Math.round((answered / open.length) * 100)}%` : '–', hint: open.length ? `${answered} of ${open.length} answered` : 'No open inquiries', icon: LayoutDashboard, colour: CHART.green },
+      { id: 'reviews', label: 'Reviews written', value: String(reviews.length), hint: reviews.length ? 'Helping others choose' : 'Share your experience', icon: Star, colour: CHART.amber },
+      { id: 'reviews', label: 'Average rating', value: reviews.length ? average.toFixed(1) : '–', hint: reviews.length ? 'What you gave on average' : 'No reviews yet', icon: Star, colour: CHART.green },
+      { id: 'reviews', label: 'Replies received', value: String(repliedCount), hint: reviews.length ? `${repliedCount} of ${reviews.length} reviews answered` : 'Businesses can reply to you', icon: MessageSquare, colour: CHART.blue },
     ];
     const stars = [5, 4, 3, 2, 1].map((n) => ({ star: n, value: reviews.filter((review) => Math.round(review.rating) === n).length }));
     const starMax = Math.max(1, ...stars.map((row) => row.value));
+    const recent = [...reviews].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, 4);
     return (
       <div className="flex flex-col gap-3">
         <section className="dash-stagger grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Summary">
@@ -361,8 +324,8 @@ export default function CustomerApp() {
         </section>
 
         <section className="dash-stagger grid gap-3 lg:grid-cols-2" aria-label="Charts">
-          <Card title="Your inquiries" note="How each one stands now">
-            <div className="flex flex-1 flex-col justify-center"><Donut slices={(['new', 'contacted', 'converted', 'withdrawn'] as const).map((state) => ({ label: LOOK[state].label, value: counts[state], colour: LOOK[state].dot }))} centreLabel="Inquiries" emptyText="You have not sent any inquiry yet." /></div>
+          <Card title="Did businesses reply?" note="To the reviews you wrote">
+            <div className="flex flex-1 flex-col justify-center"><Donut slices={[{ label: 'Replied', value: repliedCount, colour: CHART.green }, { label: 'No reply yet', value: reviews.length - repliedCount, colour: CHART.amber }]} centreLabel="Reviews" emptyText="You have not written any review yet." /></div>
           </Card>
           <Card title="Ratings you gave" note={reviews.length ? `${average.toFixed(1)} on average from ${reviews.length} ${reviews.length === 1 ? 'review' : 'reviews'}` : 'No reviews yet'}>
             <ul className="flex flex-1 flex-col justify-center gap-2">
@@ -374,10 +337,10 @@ export default function CustomerApp() {
         </section>
 
         <section className="dash-stagger grid items-start gap-3 lg:grid-cols-2" aria-label="Recent">
-          <Card title="Recent inquiries" action={inquiries.length > 3 ? <button type="button" onClick={() => choose('inquiries')} className="text-[13px] font-medium text-[#002fa7] hover:underline">View all</button> : undefined}>
-            {inquiries.length === 0
-              ? <p className="rounded-[10px] bg-[#f7f7f4] px-4 py-6 text-center text-[13px] text-[#4a4c55]">You haven’t contacted any business yet. Find one and send an inquiry. It will show up here with its status.</p>
-              : <ul className="flex flex-col divide-y divide-[#ecebe7]">{inquiries.slice(0, 4).map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"><span className="min-w-0"><span className="block truncate font-display text-[13px] font-semibold leading-4">{item.business?.name || 'Business removed'}</span><span className="block truncate text-[12px] leading-4 text-[#6e7079]">{[item.service, when(item.createdAt)].filter(Boolean).join(' · ')}</span></span><span className={cx('inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold', LOOK[stateOf(item)].pill)}><span className="h-1.5 w-1.5 rounded-full" style={{ background: LOOK[stateOf(item)].dot }} aria-hidden="true" />{LOOK[stateOf(item)].label}</span></li>)}</ul>}
+          <Card title="Your recent reviews" action={reviews.length > 4 ? <button type="button" onClick={() => choose('reviews')} className="text-[13px] font-medium text-[#002fa7] hover:underline">View all</button> : undefined}>
+            {recent.length === 0
+              ? <p className="rounded-[10px] bg-[#f7f7f4] px-4 py-6 text-center text-[13px] text-[#4a4c55]">You haven’t reviewed any business yet. Open a business you used and tell others about it.</p>
+              : <ul className="flex flex-col divide-y divide-[#ecebe7]">{recent.map((review) => <li key={review.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"><span className="min-w-0"><span className="block truncate font-display text-[13px] font-semibold leading-4">{review.businessName}</span><span className="block truncate text-[12px] leading-4 text-[#6e7079]">{[review.area, when(review.createdAt)].filter(Boolean).join(' · ')}</span></span><Stars value={review.rating} /></li>)}</ul>}
           </Card>
           <Card title="Saved for later" action={saved.length > 4 ? <button type="button" onClick={() => choose('saved')} className="text-[13px] font-medium text-[#002fa7] hover:underline">View all</button> : undefined}>
             {saved.length === 0
@@ -397,6 +360,27 @@ export default function CustomerApp() {
   const title = TABS.find((item) => item.id === tab)?.label || '';
   return (
     <div className="min-h-screen bg-[#f1f1ee] text-[#101115]">
+      {openReview && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#101115]/50 p-3 sm:p-6" onClick={() => setOpenReviewId('')}>
+          <div role="dialog" aria-modal="true" aria-label={`Your review of ${openReview.businessName}`} onClick={(event) => event.stopPropagation()} className="dash-pop flex max-h-[92vh] w-full max-w-[520px] flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_24px_64px_rgba(16,17,21,.28)]">
+            <header className="flex items-center gap-3 border-b border-[#ecebe7] px-4 py-3.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fbf0d9] text-[#8a5a00]"><Star size={18} aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1"><h2 className="truncate text-[17px] font-semibold leading-6 tracking-[-0.01em]">{openReview.businessName}</h2><p className="truncate text-[13px] leading-4 text-[#6e7079]">{[openReview.area, when(openReview.createdAt)].filter(Boolean).join(' · ')}</p></div>
+              <button type="button" onClick={() => setOpenReviewId('')} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-[#4a4c55] hover:bg-[#f1f1ee]"><X size={18} aria-hidden="true" /></button>
+            </header>
+            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+              <section><h3 className="mb-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] text-[#6e7079]">Your rating</h3><span className="flex items-center gap-2"><Stars value={openReview.rating} size={18} /><span className="font-display text-[15px] font-semibold">{openReview.rating} out of 5</span></span></section>
+              <section><h3 className="mb-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] text-[#6e7079]">Your review</h3>{openReview.comment ? <p className="whitespace-pre-line rounded-[12px] bg-[#f7f7f4] px-3.5 py-3 text-[14px] leading-5">{openReview.comment}</p> : <p className="rounded-[12px] bg-[#f7f7f4] px-3.5 py-3 text-[14px] italic text-[#6e7079]">Rating only, no comment.</p>}</section>
+              <section><h3 className="mb-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] text-[#6e7079]">Reply from the business</h3>{openReview.reply ? <div className="rounded-[12px] bg-[#e7f4e5] px-3.5 py-3"><p className="text-[12px] font-semibold text-[#2b7a26]">{openReview.reply.createdAt ? `Replied ${when(openReview.reply.createdAt)}` : 'Replied'}</p><p className="mt-1 whitespace-pre-line text-[14px] leading-5">{openReview.reply.text}</p></div> : <p className="text-[13px] text-[#6e7079]">The business has not replied yet.</p>}</section>
+              {!openReview.live && <p className="text-[12px] text-[#6e7079]">This listing is currently not public.</p>}
+            </div>
+            <footer className="flex items-center justify-between gap-2 border-t border-[#ecebe7] bg-[#fafaf8] px-4 py-2.5">
+              <button type="button" onClick={() => { const target = openReview; setOpenReviewId(''); void deleteReview(target); }} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 font-display text-[13px] font-medium text-[#b42318] hover:bg-[#fff6f5]"><Trash2 size={14} aria-hidden="true" />Delete review</button>
+              <div className="flex gap-2">{openReview.live && <Link href={`${listingHref(openReview.slug)}#customer-reviews`} className={outlineBtn}><Pencil size={14} aria-hidden="true" />Edit review</Link>}<button type="button" onClick={() => setOpenReviewId('')} className="inline-flex h-9 items-center rounded-[10px] bg-[#101115] px-4 font-display text-[13px] font-medium text-white hover:bg-[#2a2c33]">Done</button></div>
+            </footer>
+          </div>
+        </div>
+      )}
       {toast && <div role="status" className="fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl bg-[#101115] px-4 py-2.5 text-[14px] font-medium text-white shadow-xl">{toast}</div>}
       <div className="flex min-h-screen w-full">
         <aside className="sticky top-0 hidden h-dvh w-[208px] shrink-0 flex-col border-r border-[#dcdbd5] bg-white lg:flex" aria-label="Account navigation">
@@ -404,11 +388,11 @@ export default function CustomerApp() {
           <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-2">
             <p className="px-2.5 pb-1 pt-2 font-eyebrow text-[#6e7079]">My account</p>
             {TABS.map(({ id, label, icon: Icon }) => {
-              const badge = id === 'saved' ? saved.length : id === 'inquiries' ? counts.new : 0;
+              const badge = id === 'saved' ? saved.length : 0;
               return (
                 <button key={id} type="button" onClick={() => choose(id)} aria-current={tab === id ? 'page' : undefined} className={cx('flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-left font-display text-[13px] font-medium transition-colors', tab === id ? 'bg-[#e6ebf7] text-[#002fa7]' : 'text-[#4a4c55] hover:bg-[#f1f1ee] hover:text-[#101115]')}>
                   <Icon size={17} /><span className="flex-1">{label}</span>
-                  {badge > 0 && <span title={id === 'inquiries' ? `${badge} waiting for an answer` : `${badge} saved`} className={cx('grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums', id === 'inquiries' ? 'bg-[#f2a93b] text-[#3d2a00]' : 'bg-[#e4e3de] text-[#4a4c55]')}>{badge > 99 ? '99+' : badge}</span>}
+                  {badge > 0 && <span title={`${badge} saved`} className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e4e3de] px-1.5 text-[11px] font-semibold tabular-nums text-[#4a4c55]">{badge > 99 ? '99+' : badge}</span>}
                 </button>
               );
             })}
@@ -454,9 +438,9 @@ export default function CustomerApp() {
         </div>
       </div>
 
-      <nav aria-label="Account sections" className="fixed bottom-0 left-0 z-50 grid w-full grid-cols-5 border-t border-[#dcdbd5] bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 shadow-md lg:hidden">
+      <nav aria-label="Account sections" className="fixed bottom-0 left-0 z-50 grid w-full grid-cols-4 border-t border-[#dcdbd5] bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 shadow-md lg:hidden">
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" onClick={() => choose(id)} aria-current={tab === id ? 'page' : undefined} className={cx('flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-medium leading-4', tab === id ? 'bg-[#e8edfb] text-[#002fa7]' : 'text-[#4a4c55]')}><Icon size={20} />{label === 'My reviews' ? 'Reviews' : label === 'My inquiries' ? 'Inquiries' : label}</button>
+          <button key={id} type="button" onClick={() => choose(id)} aria-current={tab === id ? 'page' : undefined} className={cx('flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-medium leading-4', tab === id ? 'bg-[#e8edfb] text-[#002fa7]' : 'text-[#4a4c55]')}><Icon size={20} />{label === 'My reviews' ? 'Reviews' : label}</button>
         ))}
       </nav>
     </div>
