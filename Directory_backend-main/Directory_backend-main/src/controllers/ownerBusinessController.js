@@ -163,7 +163,11 @@ export const ownerAnalytics = () => async (req, res, next) => { try {
   const sum = list => list.reduce((acc, item) => { [...FIELDS, 'inquiries'].forEach(field => { acc[field] += item[field]; }); return acc; }, emptyDay(''));
   const series = current.map(day => byDay.get(day));
   const prevSeries = previous.map(day => byDay.get(day));
-  sendSuccess(res, 'Analytics retrieved successfully', { days, series, totals: sum(series), previous: sum(prevSeries), businesses: owned.map(item => ({ id: String(item._id), name: item.name })) });
+  // Views and customer actions per listing for the chosen period, best first, so the owner can compare listings.
+  const inPeriod = new Set(current); const perListing = new Map(); const nameOf = new Map(owned.map(item => [String(item._id), item.name]));
+  for (const row of stats) { if (!inPeriod.has(row.day)) continue; const key = String(row.business); const entry = perListing.get(key) || { views: 0, actions: 0 }; entry.views += row.views || 0; entry.actions += (row.calls || 0) + (row.whatsapp || 0) + (row.directions || 0) + (row.website || 0); perListing.set(key, entry); }
+  const top = [...perListing.entries()].map(([id, entry]) => ({ id, name: nameOf.get(id) || 'Listing', ...entry })).sort((a, b) => b.views - a.views).slice(0, 8);
+  sendSuccess(res, 'Analytics retrieved successfully', { days, series, totals: sum(series), previous: sum(prevSeries), top, businesses: owned.map(item => ({ id: String(item._id), name: item.name })) });
 } catch (e) { next(e); } };
 
 export const replyToReview = () => async (req, res, next) => { try {

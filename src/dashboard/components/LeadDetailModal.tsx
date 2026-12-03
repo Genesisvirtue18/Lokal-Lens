@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { MessageCircle, Mail, Phone, Send, X } from 'lucide-react';
+import { cx } from '@/components/ds';
 import { whatsappLink } from '../contact';
 import { Lead } from '../types';
 
@@ -7,237 +9,121 @@ interface LeadDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdateStatus: (leadId: string, newStatus: Lead['status']) => void;
+  // Kept so existing callers still compile; private notes are no longer shown here.
   onAddNote?: (leadId: string, note: string) => void;
   // Sends a reply the customer can read in My account (and by email when they gave an address).
   onReply?: (leadId: string, text: string) => Promise<void>;
 }
 
-export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({
-  lead,
-  isOpen,
-  onClose,
-  onUpdateStatus,
-  onAddNote,
-  onReply,
-}) => {
-  const [newNote, setNewNote] = useState('');
+const STATUSES: Lead['status'][] = ['New', 'Contacted', 'Converted'];
+const dot: Record<Lead['status'], string> = { New: '#002fa7', Contacted: '#f2a93b', Converted: '#3aa655' };
+const pill: Record<Lead['status'], string> = { New: 'border-[#c9d4f0] bg-[#e6ebf7] text-[#002fa7]', Contacted: 'border-[#f0dcae] bg-[#fbf0d9] text-[#8a5a00]', Converted: 'border-[#c5e3c1] bg-[#e7f4e5] text-[#2b7a26]' };
+const when = (value?: string) => (value ? new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const label = 'mb-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] text-[#6e7079]';
+
+// One inquiry in full: the message, ways to reach the customer, the status, and your reply.
+export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ lead, isOpen, onClose, onUpdateStatus, onReply }) => {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
-  const [showCallToast, setShowCallToast] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !lead) return null;
 
-  const handleStatusChange = (status: Lead['status']) => {
-    onUpdateStatus(lead.id, status);
-  };
-
-  const handleAddNote = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newNote.trim() || !onAddNote) return;
-    onAddNote(lead.id, newNote.trim());
-    setNewNote('');
-  };
-
-  const handleReply = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Reaching out counts as contacted, so the inbox and the numbers stay true.
+  const reached = () => { if (lead.status === 'New') onUpdateStatus(lead.id, 'Contacted'); };
+  const sendReply = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (reply.trim().length < 2 || !onReply || sending) return;
     setSending(true);
     try { await onReply(lead.id, reply.trim()); setReply(''); } finally { setSending(false); }
   };
-
-  const handleCall = () => {
-    setShowCallToast(true);
-    setTimeout(() => setShowCallToast(false), 3000);
-  };
-
-  const handleWhatsApp = () => {
-    window.open(whatsappLink(lead), '_blank', 'noopener');
-  };
+  const action = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] px-3.5 font-display text-[13px] font-medium transition-colors';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-[#ffffff] w-full max-w-md rounded-xl shadow-2xl border border-[#dcdbd5] overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#f1f1ee] bg-[#f1f1ee]">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#002fa7] text-xl">contact_phone</span>
-            <h3 className="font-bold text-[16px] text-[#1b1b1e]">Customer Lead Details</h3>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#101115]/50 p-3 sm:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={`Inquiry from ${lead.name}`} onClick={(event) => event.stopPropagation()} className="dash-pop flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_24px_64px_rgba(16,17,21,.28)]">
+        <header className="flex items-center gap-3 border-b border-[#ecebe7] px-4 py-3.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fbe6ec] font-display text-[16px] font-semibold text-[#7a2842]">{(lead.name || '?')[0].toUpperCase()}</span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[17px] font-semibold leading-6 tracking-[-0.01em]">{lead.name}</h2>
+            <p className="truncate text-[13px] leading-4 text-[#4a4c55]">{lead.targetBusiness}<span className="text-[#6e7079]"> · {when(lead.createdAt) || lead.timestamp}{lead.createdAt ? ` · ${lead.timestamp}` : ''}</span></p>
           </div>
-          <button onClick={onClose} className="p-1 rounded-xl text-[#4a4c55] hover:text-[#1b1b1e]">
-            <span className="material-symbols-outlined text-xl">close</span>
-          </button>
-        </div>
+          <span className={cx('inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold', pill[lead.status])}><span className="h-2 w-2 rounded-full" style={{ background: dot[lead.status] }} aria-hidden="true" />{lead.status}</span>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-[#4a4c55] hover:bg-[#f1f1ee]"><X size={18} aria-hidden="true" /></button>
+        </header>
 
-        {/* Content */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-          {showCallToast && (
-            <div className="bg-emerald-600 text-white text-xs px-3 py-2 rounded-xl flex items-center justify-between animate-fade-in">
-              <span className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm">phone_in_talk</span>
-                Connecting direct call to {lead.phone}...
-              </span>
-              <span className="text-[12px] bg-white/20 px-1.5 py-0.5 rounded-xl">Connected</span>
-            </div>
-          )}
-
-          {/* Lead Header info */}
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-[#e8edfb] text-[#002fa7] font-bold text-base flex items-center justify-center">
-                {lead.name
-                  .split(' ')
-                  .map((n) => n[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-              <div>
-                <h4 className="font-bold text-[16px] text-[#1b1b1e]">{lead.name}</h4>
-                <a
-                  href={`tel:${lead.phone}`}
-                  className="text-[13px] text-[#002fa7] font-medium hover:underline flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-xs">call</span>
-                  {lead.phone}
-                </a>
-                {lead.email && <a href={`mailto:${lead.email}`} className="mt-1 block text-[13px] text-[#002fa7] hover:underline">{lead.email}</a>}
-                <p className="text-[13px] text-[#4a4c55] mt-0.5">Logged {lead.timestamp}</p>
-              </div>
-            </div>
-            <div>
-              <span
-                className={`px-2 py-0.5 rounded-xl text-[13px] font-bold border ${
-                  lead.status === 'New'
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : lead.status === 'Contacted'
-                    ? 'bg-blue-50 text-blue-800 border-blue-200'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                }`}
-              >
-                {lead.status}
-              </span>
-            </div>
-          </div>
-
-          {/* Inquiry quote */}
-          <div className="bg-[#f1f1ee] p-3.5 rounded-xl border border-[#dcdbd5]/60">
-            <span className="text-[13px] uppercase font-bold text-[#4a4c55] tracking-wider block mb-1">
-              Customer Message / Inquiry
-            </span>
-            <p className="text-[13px] text-[#1b1b1e] italic leading-relaxed">&quot;{lead.message}&quot;</p>
-            {lead.service && <p className="mt-2 text-[13px] text-[#4a4c55]">Service requested: {lead.service}</p>}
-            <p className="text-[13px] text-[#4a4c55] mt-2">Target Storefront: {lead.targetBusiness}</p>
-          </div>
-
-          {/* Direct Action Buttons */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={handleCall}
-              className="h-9 px-3 rounded-xl bg-[#6d28d9] hover:bg-[#002fa7] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all"
-            >
-              <span className="material-symbols-outlined text-[16px]">call</span>
-              <span>Call +91 {lead.phone.replace(/[^0-9]/g, '').slice(-10)}</span>
-            </button>
-            <button
-              onClick={handleWhatsApp}
-              className="h-9 px-3 rounded-xl border border-[#dcdbd5] bg-[#ffffff] hover:bg-[#f1f1ee] text-[#1b1b1e] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all"
-            >
-              <span className="material-symbols-outlined text-[16px] text-emerald-600">chat</span>
-              <span>Open WhatsApp</span>
-            </button>
-          </div>
-
-          {/* Pipeline Stage Selector */}
-          <div className="space-y-1.5 pt-2 border-t border-[#f1f1ee]">
-            <label className="text-[13px] font-semibold text-[#1b1b1e]">Update Pipeline Status:</label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(['New', 'Contacted', 'Converted'] as Lead['status'][]).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => handleStatusChange(st)}
-                  className={`py-1.5 px-2 rounded-xl text-[13px] font-semibold transition-all border ${
-                    lead.status === st
-                      ? 'bg-[#002fa7] text-white border-[#002fa7] shadow-xs'
-                      : 'bg-[#f1f1ee] text-[#4a4c55] border-[#dcdbd5] hover:bg-[#f1f1ee]'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Reply to the customer */}
-          <div className="space-y-2 pt-2 border-t border-[#f1f1ee]">
-            <label htmlFor="lead-reply" className="text-[13px] font-semibold text-[#1b1b1e]">Reply to {lead.name}:</label>
-            {lead.withdrawn ? (
-              <p className="rounded-xl bg-[#f1f1ee] px-3 py-2 text-[13px] text-[#4a4c55]">The customer withdrew this inquiry, so you can’t reply.</p>
-            ) : (
-              <>
-                {lead.replies && lead.replies.length > 0 && (
-                  <ul className="space-y-1.5 max-h-32 overflow-y-auto">
-                    {lead.replies.map((item, index) => <li key={index} className="rounded-xl bg-[#e6ebf7] px-3 py-2 text-[13px] leading-5 text-[#1b1b1e]">{item.text}</li>)}
-                  </ul>
-                )}
-                {onReply && (
-                  <form onSubmit={handleReply} className="space-y-1.5">
-                    <textarea id="lead-reply" value={reply} onChange={(e) => setReply(e.target.value.slice(0, 1500))} rows={3} placeholder="Write an answer the customer can read, e.g. “Yes, we are open on Sunday from 10 to 2.”" className="w-full rounded-xl border border-[#dcdbd5] p-2.5 text-[13px] outline-none focus:border-[#002fa7]" />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] text-[#6e7079]">Sent to the customer’s account{lead.email ? ' and email' : ''}.</span>
-                      <button type="submit" disabled={sending || reply.trim().length < 2} className="h-9 rounded-xl bg-[#002fa7] px-4 text-[13px] font-semibold text-white disabled:opacity-50">{sending ? 'Sending…' : 'Send reply'}</button>
-                    </div>
-                  </form>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Notes Log */}
-          <div className="space-y-2 pt-2 border-t border-[#f1f1ee]">
-            <label className="text-[13px] font-semibold text-[#1b1b1e]">CRM Activity Notes:</label>
-            <div className="space-y-1.5 max-h-32 overflow-y-auto">
-              {lead.notes && lead.notes.length > 0 ? (
-                lead.notes.map((n, i) => (
-                  <div key={i} className="text-[13px] bg-[#f1f1ee] p-2 rounded-xl border border-[#dcdbd5]/50 text-[#303033]">
-                    • {n}
-                  </div>
-                ))
-              ) : (
-                <p className="text-[13px] text-[#4a4c55] italic">No previous follow-up notes recorded yet.</p>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <div className="contents">
+            <section>
+              <h3 className={label}>Inquiry</h3>
+              {(lead.service || lead.quote) && (
+                <div className="mb-1.5 flex flex-wrap gap-1.5">
+                  {lead.service && <span className="rounded-[6px] bg-[#e6ebf7] px-1.5 py-0.5 text-[11px] font-semibold text-[#002fa7]">{lead.service}</span>}
+                  {lead.quote && <span className="rounded-[6px] bg-[#f3e8ff] px-1.5 py-0.5 text-[11px] font-semibold text-[#6b3fb3]" title="The customer also sent this to other businesses, so reply quickly">Quote request</span>}
+                </div>
               )}
-            </div>
+              <p className="whitespace-pre-line rounded-[12px] bg-[#f7f7f4] px-3.5 py-3 text-[14px] leading-5">{lead.message}</p>
+            </section>
 
-            {onAddNote && (
-              <form onSubmit={handleAddNote} className="flex gap-2 pt-1">
-                <input
-                  type="text"
-                  placeholder="Add quick follow-up note..."
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  className="flex-1 text-[13px] px-2.5 py-1.5 rounded-xl border border-[#dcdbd5] focus:outline-none focus:border-[#002fa7]"
-                />
-                <button
-                  type="submit"
-                  disabled={!newNote.trim()}
-                  className="px-3 py-1.5 bg-[#002fa7] disabled:opacity-40 text-white text-[13px] font-semibold rounded-xl hover:bg-[#6d28d9]"
-                >
-                  Add
-                </button>
-              </form>
-            )}
+            <section>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3"><h3 className={cx(label, 'mb-0')}>Reach the customer</h3>{lead.email && <span className="min-w-0 truncate text-[12px] leading-4 text-[#6e7079]">{lead.email}</span>}</div>
+              {lead.phone || lead.email ? (
+                <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${(lead.phone ? 2 : 0) + (lead.email ? 1 : 0)}, minmax(0, 1fr))` }}>
+                  {lead.phone && <a href={`tel:${lead.phone}`} onClick={reached} className={cx(action, 'w-full bg-[#002fa7] text-white hover:bg-[#00248a]')}><Phone size={16} aria-hidden="true" />Call customer</a>}
+                  {lead.phone && <a href={whatsappLink(lead)} onClick={reached} target="_blank" rel="noreferrer" className={cx(action, 'w-full border border-[#dcdbd5] bg-white hover:border-[#101115]')}><MessageCircle size={16} className="text-[#1a9d58]" aria-hidden="true" />WhatsApp</a>}
+                  {lead.email && <a href={`mailto:${lead.email}`} onClick={reached} className={cx(action, 'w-full border border-[#dcdbd5] bg-white hover:border-[#101115]')}><Mail size={16} aria-hidden="true" />Email</a>}
+                </div>
+              ) : <p className="text-[13px] text-[#6e7079]">No contact details were shared.</p>}
+            </section>
+
+            <section>
+              <h3 className={label}>Status</h3>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Status">
+                {STATUSES.map((status) => (
+                  <button key={status} type="button" onClick={() => onUpdateStatus(lead.id, status)} aria-pressed={lead.status === status} className={cx('inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border font-display text-[13px] font-medium transition-colors', lead.status === status ? pill[status] : 'border-[#dcdbd5] bg-white hover:border-[#101115]')}>
+                    <span className="h-2 w-2 rounded-full" style={{ background: dot[status] }} aria-hidden="true" />{status}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <div className="contents">
+            <section>
+              <h3 className={label}>Your reply to {lead.name.split(' ')[0]}</h3>
+              {lead.withdrawn ? (
+                <p className="rounded-[10px] bg-[#f1f1ee] px-3 py-2.5 text-[13px] text-[#4a4c55]">The customer withdrew this inquiry, so you can’t reply.</p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {lead.replies && lead.replies.length > 0 && (
+                    <ul className="flex max-h-44 flex-col gap-2 overflow-y-auto">
+                      {lead.replies.map((item, index) => <li key={index} className="rounded-[10px] bg-[#e7f4e5] px-3 py-2 text-[13px] leading-5"><p>{item.text}</p>{item.createdAt && <p className="mt-0.5 text-[11px] text-[#2b7a26]">{when(item.createdAt)}</p>}</li>)}
+                    </ul>
+                  )}
+                  {onReply && (
+                    <form onSubmit={sendReply} className="flex flex-col gap-2">
+                      <textarea id="lead-reply" value={reply} onChange={(event) => setReply(event.target.value.slice(0, 1500))} rows={3} placeholder="Write an answer the customer can read, e.g. “Yes, we are open on Sunday from 10 to 2.”" className="w-full resize-none rounded-[10px] border border-[#dcdbd5] px-3 py-2.5 text-[13px] leading-5 outline-none placeholder:text-[#9a9ba3] focus:border-[#002fa7]" />
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] leading-4 text-[#6e7079]">Sent to the customer’s account{lead.email ? ' and email' : ''}.</span>
+                        <button type="submit" disabled={sending || reply.trim().length < 2} className={cx(action, 'h-8 shrink-0 bg-[#002fa7] text-white hover:bg-[#00248a] disabled:cursor-not-allowed disabled:opacity-50')}><Send size={15} aria-hidden="true" />{sending ? 'Sending…' : 'Send reply'}</button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+            </section>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-[#f1f1ee] bg-[#f1f1ee] flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[#002fa7] text-white text-[13px] font-bold hover:bg-[#6d28d9] transition-all"
-          >
-            Done
-          </button>
-        </div>
+        <footer className="flex items-center justify-end border-t border-[#ecebe7] bg-[#fafaf8] px-4 py-2.5">
+          <button type="button" onClick={onClose} className={cx(action, 'bg-[#101115] text-white hover:bg-[#2a2c33]')}>Done</button>
+        </footer>
       </div>
     </div>
   );

@@ -1,14 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { BadgeCheck, Check, ChevronRight, ExternalLink, Eye, MessageSquare, Pencil, Plus, Star, Store, Trash2 } from 'lucide-react';
+import { BadgeCheck, Check, ChevronLeft, ChevronRight, ExternalLink, Eye, MessageSquare, Pause, Pencil, Play, Plus, Star, Store, Trash2 } from 'lucide-react';
 import { Badge, Button, cx } from '@/components/ds';
+import { CHART, Donut } from './charts';
 import { loadMyClaims, MyClaim, request, saveSession } from '../api';
 import { completenessPercent, completenessSections, CompletenessInput } from '../completeness';
 import { BusinessListing, Lead, Review } from '../types';
 import { ShareListing } from './ShareListing';
 import { IncomingClaims } from './IncomingClaims';
+import { OwnerInsights } from './OwnerInsights';
+import { ListingPicker } from './ListingPicker';
+
+const LISTINGS_PER_PAGE = 5;
+const greeting = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; };
 
 interface OwnerDashboardProps {
+  userName?: string;
   showToast?: (message: string) => void;
   businesses: BusinessListing[];
   leads: Lead[];
@@ -36,13 +43,13 @@ export const inputFromListing = (business: BusinessListing): CompletenessInput =
 
 function Stat({ icon: Icon, label, value, note, tone }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: React.ReactNode; note?: string; tone?: 'alert' }) {
   return (
-    <div className="flex flex-col gap-2 rounded-[16px] border border-[#dcdbd5] bg-white p-4 sm:gap-3 sm:p-5">
+    <div className="flex flex-col gap-1 rounded-[16px] border border-[#dcdbd5] bg-white p-3.5">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-display text-[14px] font-medium leading-5 text-[#4a4c55]">{label}</p>
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#e6ebf7] text-[#002fa7]"><Icon size={18} /></span>
+        <p className="font-display text-[13px] font-medium leading-5 text-[#4a4c55]">{label}</p>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#e6ebf7] text-[#002fa7]"><Icon size={16} /></span>
       </div>
-      <p className="text-[28px] font-semibold leading-9 tracking-[-0.02em] tabular-nums sm:text-[32px]">{value}</p>
-      {note ? <p className={cx('text-[13px] leading-[18px]', tone === 'alert' ? 'font-medium text-[#002fa7]' : 'text-[#6e7079]')}>{note}</p> : null}
+      <p className="text-[22px] font-semibold leading-7 tracking-[-0.02em] tabular-nums">{value}</p>
+      {note ? <p className={cx('text-[12px] leading-4', tone === 'alert' ? 'font-medium text-[#002fa7]' : 'text-[#6e7079]')}>{note}</p> : null}
     </div>
   );
 }
@@ -50,8 +57,8 @@ function Stat({ icon: Icon, label, value, note, tone }: { icon: React.ComponentT
 function Step({ done, label, children }: { done: boolean; label: string; children?: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[13px] font-semibold', done ? 'border-[#2b7a26] bg-[#2b7a26] text-white' : 'border-[#bdbcb5] text-[#6e7079]')}>{done ? <Check size={14} aria-hidden="true" /> : null}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2"><p className={cx('text-[16px] leading-6', done && 'text-[#4a4c55]')}>{label}</p>{children}</div>
+      <span className={cx('mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[12px] font-semibold', done ? 'border-[#2b7a26] bg-[#2b7a26] text-white' : 'border-[#bdbcb5] text-[#6e7079]')}>{done ? <Check size={12} aria-hidden="true" /> : null}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2"><p className={cx('text-[14px] leading-5', done && 'text-[#4a4c55]')}>{label}</p>{children}</div>
     </div>
   );
 }
@@ -106,174 +113,198 @@ function EmailVerification() {
 
 const leadTone: Record<Lead['status'], string> = { New: 'bg-[#e6ebf7] text-[#002fa7]', Contacted: 'bg-[#fbf0d9] text-[#8a5a00]', Converted: 'bg-[#e7f4e5] text-[#2b7a26]' };
 
-export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ businesses, leads, reviews, onOpenPublicProfile, onOpenCompleteProfile, onEditAtStep, onToggleVisibility, onDeleteBusiness, onAddBusiness, onSelectLead, onViewAllLeads, showToast }) => {
+export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({ userName, businesses, leads, reviews, onOpenPublicProfile, onOpenCompleteProfile, onEditAtStep, onToggleVisibility, onDeleteBusiness, onAddBusiness, onSelectLead, onViewAllLeads, showToast }) => {
+  const firstName = (userName || '').trim().split(/\s+/)[0] || '';
   const [claims, setClaims] = useState<MyClaim[]>([]);
   useEffect(() => { let live = true; loadMyClaims().then((items) => { if (live) setClaims(items); }).catch(() => {}); return () => { live = false; }; }, []);
   const [toDelete, setToDelete] = useState<BusinessListing | null>(null);
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [selectedId, setSelectedId] = useState('');
-  const featured = businesses.find((business) => business.id === selectedId) || businesses[0];
+  // "scope": which listing the numbers and charts are about. Empty = all of the owner's listings together.
+  const [scope, setScope] = useState('');
+  const scoped = businesses.find((business) => business.id === scope);
+  const featured = scoped || businesses.find((business) => business.id === selectedId) || businesses[0];
+  const scopedBusinesses = scoped ? [scoped] : businesses;
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(businesses.length / LISTINGS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const pageItems = businesses.slice((currentPage - 1) * LISTINGS_PER_PAGE, currentPage * LISTINGS_PER_PAGE);
+  const scopedLeads = scoped ? leads.filter((lead) => lead.businessId === scoped.id) : leads;
+  const scopedReviews = scoped ? reviews.filter((review) => review.businessId === scoped.id) : reviews;
+  const scopeName = scoped ? scoped.name : businesses.length > 1 ? `All ${businesses.length} listings` : (businesses[0]?.name || '');
   const sections = featured ? completenessSections(inputFromListing(featured)) : [];
   const percent = completenessPercent(sections);
   const doneCount = sections.filter((section) => section.done).length;
   const kycRejected = Boolean(featured) && featured.kycStatus === 'rejected' && !featured.verified;
   const todo = sections.filter((section) => !section.done && section.id !== 'verified');
-  const liveCount = businesses.filter((business) => business.status === 'Active').length;
-  const pendingCount = businesses.filter((business) => business.status === 'Pending').length;
-  const newLeads = leads.filter((lead) => lead.status === 'New').length;
-  const totalViews = businesses.reduce((sum, business) => sum + (business.views || 0), 0);
-  const ratings = reviews.map((review) => review.rating).filter(Boolean);
+  const liveCount = scopedBusinesses.filter((business) => business.status === 'Active').length;
+  const pendingCount = scopedBusinesses.filter((business) => business.status === 'Pending').length;
+  const newLeads = scopedLeads.filter((lead) => lead.status === 'New' && !lead.withdrawn).length;
+  const totalViews = scopedBusinesses.reduce((sum, business) => sum + (business.views || 0), 0);
+  const ratings = scopedReviews.map((review) => review.rating).filter(Boolean);
   const average = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-8 px-4 pb-24 pt-8 md:px-8 lg:pt-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="font-eyebrow text-[#002fa7]">Owner dashboard</p>
-          <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.0294em] md:text-[34px] md:leading-[42px]">Overview</h1>
+    <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-5 px-4 pb-24 pt-6 md:px-8 lg:pt-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-[20px] font-semibold leading-7 tracking-[-0.02em] md:text-[22px]">{greeting()}{firstName ? `, ${firstName}` : ''} 👋</h1>
+          <p className="text-[13px] leading-5 text-[#6e7079]">{newLeads ? `You have ${newLeads} new ${newLeads === 1 ? 'inquiry' : 'inquiries'} waiting. Here is how your business is doing.` : 'Here is how your business is doing today.'}</p>
         </div>
-        <Button type="secondary" onClick={onAddBusiness} icon={<Plus size={18} aria-hidden="true" />}>Add another business</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {businesses.length > 1 && <ListingPicker businesses={businesses} value={scope} onChange={setScope} allLabel={`All listings (${businesses.length})`} label="Show numbers for" />}
+          {leads.length > 0 && <button type="button" onClick={onViewAllLeads} title="Inquiries" className="relative inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[#dcdbd5] bg-white px-3 font-display text-[13px] font-medium hover:border-[#101115]"><MessageSquare size={16} aria-hidden="true" />Inquiries{newLeads > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#002fa7] px-1 text-[10px] font-semibold text-white">{newLeads}</span>}</button>}
+          <button type="button" onClick={onAddBusiness} title="Add another business" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[#002fa7] px-3 font-display text-[13px] font-medium text-white hover:bg-[#00268a]"><Plus size={16} aria-hidden="true" />Add business</button>
+        </div>
       </div>
 
       {showToast && <IncomingClaims showToast={showToast} />}
 
       {businesses.length > 0 && (
-        <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <Stat icon={Eye} label="Profile views" value={totalViews.toLocaleString('en-IN')} note="Across all listings" />
-          <Stat icon={MessageSquare} label="Inquiries" value={leads.length} note={newLeads ? `${newLeads} new to reply to` : 'No new inquiries'} tone={newLeads ? 'alert' : undefined} />
+        <section aria-label="Summary" className="dash-stagger grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <Stat icon={Eye} label="Profile views" value={totalViews.toLocaleString('en-IN')} note={scoped ? 'This listing' : 'Across all listings'} />
+          <Stat icon={MessageSquare} label="Inquiries" value={scopedLeads.length} note={newLeads ? `${newLeads} new to reply to` : 'No new inquiries'} tone={newLeads ? 'alert' : undefined} />
           <Stat icon={Star} label="Average rating" value={average ? average.toFixed(1) : '–'} note={ratings.length ? `From ${ratings.length} review${ratings.length === 1 ? '' : 's'}` : 'No reviews yet'} />
-          <Stat icon={Store} label={businesses.length === 1 ? 'Listing' : 'Listings'} value={businesses.length} note={[liveCount && `${liveCount} live`, pendingCount && `${pendingCount} in review`].filter(Boolean).join(' · ') || 'None live yet'} />
+          <Stat icon={Store} label={scopedBusinesses.length === 1 ? 'Listing' : 'Listings'} value={scopedBusinesses.length} note={[liveCount && `${liveCount} live`, pendingCount && `${pendingCount} in review`].filter(Boolean).join(' · ') || 'None live yet'} />
         </section>
       )}
 
-      <section className="flex flex-col gap-5" aria-label="Your business listings">
+      {featured && <OwnerInsights leads={scopedLeads} reviews={scopedReviews} businesses={businesses} scopeId={scoped?.id || ''} scopeName={scopeName} profilePercent={percent} />}
+
+      <div className="dash-stagger grid items-stretch gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-[16px] border border-[#dcdbd5] bg-white p-4" aria-label="Your business listings">
+        <div className="flex items-center justify-between gap-3">
+          <div><h2 className="text-[15px] font-semibold leading-5 tracking-[-0.01em]">Your listings</h2><p className="text-[12px] leading-4 text-[#6e7079]">{businesses.length} {businesses.length === 1 ? 'business' : 'businesses'}{liveCount ? ` · ${liveCount} live` : ''}</p></div>
+        </div>
         {businesses.length ? (
-          <ul className="flex flex-col overflow-hidden rounded-[20px] border border-[#dcdbd5] bg-white">
-            {businesses.map((business) => {
+          <>
+          <ul className="flex flex-col">
+            {pageItems.map((business) => {
               const image = businessImage(business);
               const pending = business.status === 'Pending';
               const live = business.status === 'Active';
               const paused = business.status === 'Paused';
               const strength = completenessPercent(completenessSections(inputFromListing(business)));
+              const icon = 'grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-[#4a4c55] hover:bg-[#f1f1ee] hover:text-[#101115]';
               return (
-                <li key={business.id} className="flex flex-col gap-4 border-b border-[#ecebe7] p-4 last:border-0 md:flex-row md:items-center md:px-5">
-                  <div className="flex min-w-0 flex-1 items-center gap-4">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[#f1f1ee]">
-                      {image ? <Image src={image} alt="" unoptimized fill sizes="64px" className="object-cover" /> : <div className="grid h-full place-items-center text-[#6e7079]"><Store size={24} aria-hidden="true" /></div>}
+                <li key={business.id} className="flex flex-col gap-2 border-t border-[#ecebe7] py-2.5 first:border-0">
+                  <div className="flex items-center gap-3">
+                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[8px] bg-[#f1f1ee]">
+                      {image ? <Image src={image} alt="" unoptimized fill sizes="40px" className="object-cover" /> : <div className="grid h-full place-items-center text-[#6e7079]"><Store size={18} aria-hidden="true" /></div>}
                     </div>
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate text-[18px] font-semibold leading-6 tracking-[-0.01em]">{business.name}</h2>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <h3 className="truncate text-[14px] font-semibold leading-5">{business.name}</h3>
                         {live ? <Badge tone="live">Live</Badge> : paused ? <Badge tone="pending">Paused</Badge> : pending ? <Badge tone="pending">In review</Badge> : business.status === 'Rejected' ? <Badge tone="closed">Needs changes</Badge> : <Badge tone="closed">{business.status}</Badge>}
-                        {business.verified && <Badge tone="verified">Verified</Badge>}
                       </div>
-                      <p className="truncate text-[14px] leading-5 text-[#6e7079]">{[business.category, business.location].filter(Boolean).join(' · ')}</p>
-                      {business.status === 'Rejected' && <p role="status" className="rounded-[10px] bg-[#fdecea] px-3 py-2 text-[13px] leading-[18px] text-[#8c1d13]"><span className="font-semibold">Our team asked for changes{business.rejectionReason ? ':' : '.'}</span>{business.rejectionReason ? ` ${business.rejectionReason}` : ''} Fix it and save. It goes back to review automatically.</p>}
-                      {business.changes?.status === 'pending' && <p role="status" className="rounded-[10px] bg-[#fbf0d9] px-3 py-2 text-[13px] leading-[18px] text-[#5c3d00]"><span className="font-semibold">Your changes are waiting for approval</span> ({business.changes.fields.join(', ')}). Customers still see the current details until our team approves them.</p>}
-                      {business.changes?.status === 'rejected' && <p role="status" className="rounded-[10px] bg-[#fdecea] px-3 py-2 text-[13px] leading-[18px] text-[#8c1d13]"><span className="font-semibold">Our team did not approve your changes</span> ({business.changes.fields.join(', ')}){business.changes.reason ? `: ${business.changes.reason}` : '.'} Customers still see the current details. Press Edit, fix it and save to send it again.</p>}
-                      {business.status === 'Rejected' ? null : <p className="text-[13px] leading-[18px] text-[#4a4c55]">{pending ? 'Not visible to customers until our team approves it.' : live ? 'Visible to customers.' : paused ? 'Hidden from search until you resume.' : 'Not visible to customers right now.'}</p>}
+                      <p className="truncate text-[12px] leading-4 text-[#6e7079]">{[business.category, business.location].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <div className="hidden w-[64px] shrink-0 flex-col gap-1 sm:flex" title={`Profile ${strength}% complete`}>
+                      <span className="text-right text-[12px] font-semibold leading-4 tabular-nums">{strength}%</span>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[#e4e3de]"><div className={cx('h-full rounded-full', strength === 100 ? 'bg-[#3aa655]' : strength >= 60 ? 'bg-[#9ccc3d]' : 'bg-[#f2a93b]')} style={{ width: `${strength}%` }} /></div>
+                    </div>
+                    <div className="flex shrink-0 items-center">
+                      <button type="button" onClick={() => onOpenCompleteProfile(business)} aria-label={`Edit ${business.name}`} title="Edit" className="grid h-8 w-8 place-items-center rounded-[8px] bg-[#e6ebf7] text-[#002fa7] hover:bg-[#d6def2]"><Pencil size={15} aria-hidden="true" /></button>
+                      <button type="button" onClick={() => onOpenPublicProfile(business)} aria-label={live ? `View ${business.name} as customer` : `Preview ${business.name}`} title={live ? 'View as customer' : 'Preview'} className={icon}><ExternalLink size={15} aria-hidden="true" /></button>
+                      {(live || paused) && onToggleVisibility && <button type="button" onClick={() => onToggleVisibility(business)} aria-label={live ? `Pause ${business.name}` : `Resume ${business.name}`} title={live ? 'Pause' : 'Resume'} className={icon}>{live ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}</button>}
+                      {onDeleteBusiness && <button type="button" onClick={() => { setTyped(''); setToDelete(business); }} aria-label={`Delete ${business.name}`} title="Delete" className="grid h-8 w-8 place-items-center rounded-[8px] text-[#6e7079] hover:bg-[#fdecea] hover:text-[#b42318]"><Trash2 size={15} aria-hidden="true" /></button>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-col gap-1 md:w-[150px]">
-                    <span className="text-[13px] font-medium leading-[18px]">Profile {strength}% complete</span>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-[#e4e3de]"><div className={cx('h-full rounded-full', strength === 100 ? 'bg-[#2b7a26]' : 'bg-[#002fa7]')} style={{ width: `${strength}%` }} /></div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="primary" size="s" onClick={() => onOpenCompleteProfile(business)} icon={<Pencil size={18} aria-hidden="true" />}>Edit</Button>
-                    <Button type="secondary" size="s" onClick={() => onOpenPublicProfile(business)} icon={<ExternalLink size={18} aria-hidden="true" />}>{live ? 'View as customer' : 'Preview'}</Button>
-                    {(live || paused) && onToggleVisibility && <Button type="ghost" size="s" onClick={() => onToggleVisibility(business)}>{live ? 'Pause' : 'Resume'}</Button>}
-                    {onDeleteBusiness && <button type="button" onClick={() => { setTyped(''); setToDelete(business); }} aria-label={`Delete ${business.name}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-[#6e7079] hover:bg-[#fdecea] hover:text-[#b42318]"><Trash2 size={18} aria-hidden="true" /></button>}
-                  </div>
+                  {business.status === 'Rejected' && <p role="status" className="rounded-[8px] bg-[#fdecea] px-3 py-1.5 text-[12px] leading-4 text-[#8c1d13]"><span className="font-semibold">Our team asked for changes{business.rejectionReason ? ':' : '.'}</span>{business.rejectionReason ? ` ${business.rejectionReason}` : ''} Fix it and save. It goes back to review automatically.</p>}
+                  {business.changes?.status === 'pending' && <p role="status" className="rounded-[8px] bg-[#fbf0d9] px-3 py-1.5 text-[12px] leading-4 text-[#5c3d00]"><span className="font-semibold">Your changes are waiting for approval</span> ({business.changes.fields.join(', ')}). Customers still see the current details until our team approves them.</p>}
+                  {business.changes?.status === 'rejected' && <p role="status" className="rounded-[8px] bg-[#fdecea] px-3 py-1.5 text-[12px] leading-4 text-[#8c1d13]"><span className="font-semibold">Our team did not approve your changes</span> ({business.changes.fields.join(', ')}){business.changes.reason ? `: ${business.changes.reason}` : '.'} Press Edit, fix it and save to send it again.</p>}
                 </li>
               );
             })}
           </ul>
+          {businesses.length > LISTINGS_PER_PAGE && (
+            <nav aria-label="Listings pages" className="flex items-center justify-between gap-3 border-t border-[#ecebe7] pt-3">
+              <p className="text-[12px] text-[#6e7079]">{(currentPage - 1) * LISTINGS_PER_PAGE + 1}–{Math.min(currentPage * LISTINGS_PER_PAGE, businesses.length)} of {businesses.length}</p>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page" className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] hover:border-[#101115] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#dcdbd5]"><ChevronLeft size={16} aria-hidden="true" /></button>
+                {Array.from({ length: pageCount }, (_, index) => index + 1).filter((number) => pageCount <= 7 || number === 1 || number === pageCount || Math.abs(number - currentPage) <= 1).map((number, position, all) => (
+                  <React.Fragment key={number}>
+                    {position > 0 && number - all[position - 1] > 1 && <span className="px-1 text-[12px] text-[#6e7079]">…</span>}
+                    <button type="button" onClick={() => setPage(number)} aria-current={number === currentPage ? 'page' : undefined} className={cx('h-8 min-w-8 rounded-[8px] px-2 font-display text-[13px] font-medium', number === currentPage ? 'bg-[#002fa7] text-white' : 'border border-[#dcdbd5] hover:border-[#101115]')}>{number}</button>
+                  </React.Fragment>
+                ))}
+                <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Next page" className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#dcdbd5] hover:border-[#101115] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#dcdbd5]"><ChevronRight size={16} aria-hidden="true" /></button>
+              </div>
+            </nav>
+          )}
+          </>
         ) : (
-          <div className="flex flex-col items-center gap-3 rounded-[20px] border border-dashed border-[#bdbcb5] bg-white p-10 text-center"><p className="text-[16px] text-[#4a4c55]">No business listings yet. Add a business to get started.</p><Button type="primary" onClick={onAddBusiness}>Add your business</Button></div>
+          <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-[#bdbcb5] p-8 text-center"><p className="text-[14px] text-[#4a4c55]">No business listings yet. Add a business to get started.</p><Button type="primary" onClick={onAddBusiness}>Add your business</Button></div>
         )}
       </section>
+      {featured && <ShareListing business={featured} className="flex-1 sm:flex-row sm:items-center" />}
+      </div>
 
       {featured && (
-        <section className="flex flex-col gap-4" aria-label="Profile setup">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-[20px] font-semibold leading-7 tracking-[-0.01em]">Profile setup</h2><p className="text-[14px] leading-5 text-[#4a4c55]">{businesses.length > 1 ? 'Choose a business to see what is left to finish.' : 'What is left to finish on your listing.'}</p></div>
-            {businesses.length > 1 && (
-              <div role="tablist" aria-label="Business" className="flex max-w-full flex-wrap gap-2">
-                {businesses.map((business) => <button key={business.id} type="button" role="tab" aria-selected={business.id === featured.id} onClick={() => setSelectedId(business.id)} className={cx('h-10 max-w-[240px] truncate rounded-full border px-4 text-[14px] font-medium transition-colors', business.id === featured.id ? 'border-[#002fa7] bg-[#002fa7] text-white' : 'border-[#bdbcb5] bg-white text-[#101115] hover:border-[#101115]')}>{business.name}{business.category ? ` · ${business.category}` : ''}</button>)}
-              </div>
-            )}
-          </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <article className="flex flex-col gap-4 rounded-[20px] border border-[#dcdbd5] bg-white p-6">
-            <div className="flex items-start justify-between gap-3"><div><h2 className="text-[18px] font-semibold leading-[26px] tracking-[-0.0111em]">Complete your profile</h2><p className="text-[14px] leading-5 text-[#4a4c55]">{featured.name} · {doneCount} of {sections.length} steps done</p></div><span className="text-[28px] font-semibold leading-8">{percent}%</span></div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#e4e3de]"><div className="h-full rounded-full bg-[#002fa7] transition-[width]" style={{ width: `${percent}%` }} /></div>
-            <ul className="flex flex-col">
+        <div className="flex flex-col gap-3">
+          <section className="flex flex-col gap-3 rounded-[16px] border border-[#dcdbd5] bg-white p-4" aria-label="Profile setup">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="text-[15px] font-semibold leading-5 tracking-[-0.01em]">Profile completeness</h2><p className="text-[12px] leading-4 text-[#6e7079]">{doneCount} of {sections.length} steps done</p></div>
+              {businesses.length > 1 && !scoped && <ListingPicker businesses={businesses} value={featured.id} onChange={setSelectedId} label="Choose a listing" />}
+            </div>
+            <Donut centreValue={`${percent}%`} centreLabel="complete" slices={[{ label: 'Done', value: doneCount, colour: CHART.green }, { label: 'Still to do', value: sections.length - doneCount, colour: CHART.amber }]} emptyText="" />
+            <ul className="grid gap-x-4 sm:grid-cols-2">
               {sections.map((section) => (
-                <li key={section.id} className="border-b border-[#ecebe7] last:border-0">
+                <li key={section.id} className="border-t border-[#ecebe7]">
                   {section.done || section.id === 'verified'
-                    ? <div className="flex min-h-11 items-center gap-3 py-1.5 text-[15px]"><span className={cx('grid h-5 w-5 shrink-0 place-items-center rounded-full', section.done ? 'bg-[#2b7a26] text-white' : 'border border-[#bdbcb5]')}>{section.done && <Check size={12} aria-hidden="true" />}</span><span className={section.done ? 'text-[#4a4c55]' : ''}>{section.label}</span></div>
-                    : <button type="button" onClick={() => onOpenCompleteProfile(featured)} className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left text-[15px] hover:text-[#002fa7]"><span className="h-5 w-5 shrink-0 rounded-full border border-[#bdbcb5]" /><span className="flex-1"><span className="block font-medium">{section.label}</span><span className="block text-[13px] leading-[18px] text-[#6e7079]">{section.hint}</span></span><ChevronRight size={18} className="shrink-0 text-[#6e7079]" aria-hidden="true" /></button>}
+                    ? <div className="flex min-h-8 items-center gap-2 py-1 text-[13px]"><span className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full', section.done ? 'bg-[#3aa655] text-white' : 'border border-[#bdbcb5]')}>{section.done && <Check size={10} aria-hidden="true" />}</span><span className={section.done ? 'text-[#4a4c55]' : ''}>{section.label}</span></div>
+                    : <button type="button" onClick={() => onOpenCompleteProfile(featured)} title={section.hint} className="flex min-h-8 w-full items-center gap-2 py-1 text-left text-[13px] font-medium hover:text-[#002fa7]"><span className="h-4 w-4 shrink-0 rounded-full border border-[#bdbcb5]" /><span className="flex-1">{section.label}</span><ChevronRight size={14} className="shrink-0 text-[#6e7079]" aria-hidden="true" /></button>}
                 </li>
               ))}
             </ul>
-            {todo.length > 0 && <p className="text-[14px] leading-5 text-[#4a4c55]">Tap an item to fix it. Complete profiles get more calls and rank better in search.</p>}
-          </article>
-
-          <article className="flex flex-col gap-4 rounded-[20px] border border-[#dcdbd5] bg-white p-6">
-            <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#e7f4e5] text-[#2b7a26]"><BadgeCheck size={22} aria-hidden="true" /></span><div><h2 className="text-[18px] font-semibold leading-[26px] tracking-[-0.0111em]">{featured.verified ? 'Your business is verified' : 'Get your Verified badge'}</h2><p className="text-[14px] leading-5 text-[#4a4c55]">{featured.verified ? 'Customers see a green Verified badge on your card and profile.' : 'Verified businesses are trusted more and shown above unverified ones in search.'}</p></div></div>
-            {!featured.verified && (
-              <ul className="grid gap-1.5 rounded-[12px] bg-[#f7f7f4] p-4 text-[14px] leading-5">
-                <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#2b7a26]" aria-hidden="true" />Green Verified badge on every card and your profile</li>
-                <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#2b7a26]" aria-hidden="true" />Ranks higher when customers search</li>
-                <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#2b7a26]" aria-hidden="true" />Customers feel safer calling you</li>
-              </ul>
-            )}
-            <div className="flex flex-col gap-4">
+            {todo.length > 0 && <p className="text-[12px] leading-4 text-[#6e7079]">Tap a step to fix it. Complete profiles get more calls and rank better.</p>}
+          </section>
+          <article className="flex flex-1 flex-col gap-3 rounded-[16px] border border-[#dcdbd5] bg-white p-4">
+            <div className="flex items-start gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#e7f4e5] text-[#2b7a26]"><BadgeCheck size={16} aria-hidden="true" /></span><div><h2 className="text-[15px] font-semibold leading-5 tracking-[-0.01em]">{featured.verified ? 'Your business is verified' : 'Get your Verified badge'}</h2><p className="text-[12px] leading-4 text-[#6e7079]">{featured.verified ? 'Customers see a green Verified badge on your card and profile.' : 'Verified businesses are trusted more and ranked above unverified ones.'}</p></div></div>
+            <div className="flex flex-col gap-3">
               <EmailVerification />
               <Step done={Boolean(featured.verified) || (!kycRejected && ((featured.kycDocuments?.length || 0) > 0 || Boolean(featured.gstNumber)))} label="Add your GST number or upload address proof">
-                {kycRejected && <div className="flex flex-col gap-2"><p role="status" className="rounded-[10px] bg-[#fdecea] px-3 py-2 text-[14px] leading-5 text-[#8c1d13]"><span className="font-semibold">Verification wasn’t approved.</span>{featured.kycRejectionReason ? ` ${featured.kycRejectionReason}` : ''} Upload a clear document or correct your GST number and we’ll check it again.</p><div><Button type="primary" size="s" onClick={() => (onEditAtStep ? onEditAtStep(featured, 3) : onOpenCompleteProfile(featured))}>Upload again</Button></div></div>}
+                {kycRejected && <div className="flex flex-col gap-2"><p role="status" className="rounded-[8px] bg-[#fdecea] px-3 py-1.5 text-[12px] leading-4 text-[#8c1d13]"><span className="font-semibold">Verification wasn’t approved.</span>{featured.kycRejectionReason ? ` ${featured.kycRejectionReason}` : ''} Upload a clear document or correct your GST number and we’ll check it again.</p><div><Button type="primary" size="s" onClick={() => (onEditAtStep ? onEditAtStep(featured, 3) : onOpenCompleteProfile(featured))}>Upload again</Button></div></div>}
                 {!kycRejected && !featured.verified && !(featured.kycDocuments?.length) && !featured.gstNumber && <div><Button type="secondary" size="s" onClick={() => (onEditAtStep ? onEditAtStep(featured, 3) : onOpenCompleteProfile(featured))}>Add proof</Button></div>}
-                {!kycRejected && !featured.verified && ((featured.kycDocuments?.length || 0) > 0 || Boolean(featured.gstNumber)) && <p className="text-[14px] leading-5 text-[#8a5a00]">Submitted — our team is checking it.</p>}
+                {!kycRejected && !featured.verified && ((featured.kycDocuments?.length || 0) > 0 || Boolean(featured.gstNumber)) && <p className="text-[13px] leading-4 text-[#8a5a00]">Submitted — our team is checking it.</p>}
               </Step>
             </div>
           </article>
         </div>
-        </section>
       )}
+      </div>
 
       {claims.length > 0 && (
-        <section aria-label="Your claim requests" className="flex flex-col gap-3 rounded-[20px] border border-[#dcdbd5] bg-white p-6">
+        <section aria-label="Your claim requests" className="flex flex-col gap-2 rounded-[16px] border border-[#dcdbd5] bg-white p-4">
           <div><h2 className="text-[18px] font-semibold leading-[26px]">Your claim requests</h2><p className="text-[14px] leading-5 text-[#4a4c55]">Listings you asked to manage. We email you when our team decides.</p></div>
           <ul className="flex flex-col divide-y divide-[#ecebe7]">{claims.slice(0, 6).map((claim) => <li key={claim._id} className="flex flex-wrap items-center gap-3 py-3"><span className="min-w-0 flex-1"><span className="block truncate font-display text-[15px] font-semibold">{claim.business?.name || 'A listing'}</span><span className="block text-[13px] text-[#6e7079]">Sent {new Date(claim.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}{claim.decisionNote ? ` · ${claim.decisionNote}` : ''}</span></span><Badge tone={claim.status === 'approved' ? 'live' : claim.status === 'pending' ? 'pending' : 'closed'}>{claim.status === 'approved' ? 'Approved' : claim.status === 'pending' ? 'Waiting for review' : 'Not approved'}</Badge></li>)}</ul>
         </section>
       )}
 
-      {featured && <ShareListing business={featured} />}
-
       {featured && (
-        <section className="flex flex-col gap-4 rounded-[20px] border border-[#dcdbd5] bg-white p-6" aria-label="Recent inquiries">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-[18px] font-semibold leading-[26px] tracking-[-0.0111em]">Recent inquiries</h2><p className="text-[14px] leading-5 text-[#4a4c55]">Customers who contacted you through your profile.</p></div>
-            {leads.length > 0 && <Button type="ghost" size="s" onClick={onViewAllLeads} trailingIcon={<ChevronRight size={18} aria-hidden="true" />}>View all inquiries</Button>}
-          </div>
-          {leads.length ? (
-            <ul className="flex flex-col divide-y divide-[#ecebe7]">
-              {leads.slice(0, 5).map((lead) => (
-                <li key={lead.id}>
-                  <button type="button" onClick={() => onSelectLead(lead)} className="flex w-full items-start gap-4 py-3.5 text-left hover:bg-[#f7f7f4]">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#fbe6ec] font-display text-[15px] font-semibold text-[#7a2842]">{(lead.name || '?')[0].toUpperCase()}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5"><span className="font-display text-[15px] font-semibold">{lead.name}</span><span className="text-[13px] text-[#6e7079]">{lead.timestamp} · {lead.targetBusiness}</span></span>
-                      <span className="mt-0.5 line-clamp-1 block text-[14px] leading-5 text-[#4a4c55]">{lead.service ? `${lead.service} — ` : ''}{lead.message}</span>
-                    </span>
-                    <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold', leadTone[lead.status])}>{lead.status}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="rounded-[12px] bg-[#f7f7f4] px-4 py-6 text-center text-[14px] text-[#4a4c55]">No inquiries yet. Once your listing is live, customer messages and calls will appear here.</p>}
-        </section>
+        <div className="grid gap-3">
+          <section className="flex flex-col gap-3 rounded-[16px] border border-[#dcdbd5] bg-white p-4" aria-label="Recent inquiries">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="text-[15px] font-semibold leading-5 tracking-[-0.01em]">Recent inquiries</h2><p className="text-[12px] leading-4 text-[#6e7079]">{scoped ? `Customers who contacted ${scoped.name}.` : 'Customers who contacted you through your profiles.'}</p></div>
+              {scopedLeads.length > 0 && <Button type="ghost" size="s" onClick={onViewAllLeads} trailingIcon={<ChevronRight size={16} aria-hidden="true" />}>View all</Button>}
+            </div>
+            {scopedLeads.length ? (
+              <ul className="flex flex-col">
+                {scopedLeads.slice(0, 5).map((lead) => (
+                  <li key={lead.id} className="border-t border-[#ecebe7] first:border-0">
+                    <button type="button" onClick={() => onSelectLead(lead)} className="flex w-full items-center gap-3 py-2 text-left hover:bg-[#f7f7f4]">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#fbe6ec] font-display text-[13px] font-semibold text-[#7a2842]">{(lead.name || '?')[0].toUpperCase()}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-display text-[13px] font-semibold leading-4">{lead.name} <span className="font-normal text-[#6e7079]">· {lead.timestamp}</span></span><span className="block truncate text-[12px] leading-4 text-[#4a4c55]">{lead.service ? `${lead.service} — ` : ''}{lead.message}</span></span>
+                      <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', leadTone[lead.status])}>{lead.status}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="rounded-[10px] bg-[#f7f7f4] px-4 py-5 text-center text-[13px] text-[#4a4c55]">No inquiries yet. Once your listing is live, customer messages and calls will appear here.</p>}
+          </section>
+        </div>
       )}
       {toDelete && (
         <div role="dialog" aria-modal="true" aria-labelledby="delete-title" className="fixed inset-0 z-50 grid place-items-center bg-[#101115]/50 p-4" onClick={() => !deleting && setToDelete(null)}>

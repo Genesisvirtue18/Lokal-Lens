@@ -107,8 +107,29 @@ function fromApi(item) {
 }
 
 function Stepper({ step, onSelect, embedded }) {
+  if (embedded) {
+    return (
+      <ol className="mb-1 flex items-center gap-2 overflow-x-auto rounded-[16px] border border-[#dcdbd5] bg-white px-4 py-3" aria-label="Progress">
+        {STEPS.map((label, index) => {
+          const done = index < step; const current = index === step;
+          const body = (
+            <>
+              <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[13px] font-semibold transition-colors", current ? "border-[#002fa7] bg-[#002fa7] text-white shadow-[0_0_0_4px_rgba(0,47,167,.12)]" : done ? "border-[#c5e3c1] bg-[#e7f4e5] text-[#2b7a26]" : "border-[#dcdbd5] bg-white text-[#6e7079]")}>{done ? <CheckCircle2 size={16} aria-hidden="true" /> : index + 1}</span>
+              <span className={cx("hidden whitespace-nowrap font-display text-[13px] sm:inline", current ? "font-semibold text-[#101115]" : done ? "font-medium text-[#2b7a26]" : "font-medium text-[#6e7079]")}>{label}</span>
+            </>
+          );
+          return (
+            <li key={label} aria-current={current ? "step" : undefined} className={cx("flex items-center gap-2", index < STEPS.length - 1 ? "min-w-0 flex-1" : "shrink-0")}>
+              {onSelect ? <button type="button" onClick={() => onSelect(index)} className="flex shrink-0 items-center gap-2 text-left">{body}</button> : <div className="flex shrink-0 items-center gap-2">{body}</div>}
+              {index < STEPS.length - 1 && <span className={cx("h-0.5 min-w-4 flex-1 rounded-full", done ? "bg-[#3aa655]" : "bg-[#e4e3de]")} aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
   return (
-    <ol className={cx("mx-auto grid w-full max-w-[1440px] grid-cols-5 gap-2", embedded ? "py-4" : "px-4 py-5 md:px-8 lg:px-[72px] lg:py-7")} aria-label="Progress">
+    <ol className={cx("mx-auto grid w-full max-w-[1440px] grid-cols-5 gap-2", embedded ? "py-3" : "px-4 py-5 md:px-8 lg:px-[72px] lg:py-7")} aria-label="Progress">
       {STEPS.map((label, index) => {
         const done = index < step; const current = index === step;
         const body = (
@@ -129,9 +150,9 @@ function Stepper({ step, onSelect, embedded }) {
 
 function Tip({ title, children, tone = "white" }) {
   return (
-    <div className={cx("flex flex-col gap-2 rounded-[16px] p-6", tone === "blush" ? "bg-[#fbe6ec]" : "border border-[#dcdbd5] bg-white")}>
-      <h3 className="font-display text-[16px] font-semibold leading-6">{title}</h3>
-      <p className="text-[14px] leading-5 text-[#4a4c55]">{children}</p>
+    <div className={cx("flex flex-col gap-1.5 rounded-[16px] p-4", tone === "blush" ? "bg-[#fbe6ec]" : "border border-[#dcdbd5] bg-white")}>
+      <h3 className="font-display text-[14px] font-semibold leading-5">{title}</h3>
+      <p className="text-[13px] leading-5 text-[#4a4c55]">{children}</p>
     </div>
   );
 }
@@ -398,9 +419,9 @@ export default function AddBusinessWizard({ embedded = false, admin = false, edi
 
   const inputErr = (key) => cx(fieldClass, errors[key] && "!border-2 !border-[#b42318]");
   const shell = (children) => embedded ? (
-    <div className="mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-6 text-[#101115] md:px-8 lg:pt-8">
+    <div className="compact-form mx-auto flex w-full max-w-[1180px] flex-col px-4 pb-16 pt-6 text-[#101115] md:px-8 lg:pt-8">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-eyebrow text-[#002fa7]">{editing ? "Edit listing" : "Add a business"}</p>
+        <div className="min-w-0"><p className="text-[20px] font-semibold leading-7 tracking-[-0.02em] md:text-[22px]">{editing ? "Edit listing" : "Add a business"}</p><p className="text-[13px] leading-5 text-[#6e7079]">{editing ? "Change what you need, then save." : "Five short steps. Your answers are kept if you leave and come back."}</p></div>
         {phase === "form" || phase === "failed" ? <Button type="ghost" size="s" onClick={exit}>{editing ? "Close" : "Cancel"}</Button> : null}
       </div>
       {children}
@@ -428,7 +449,7 @@ export default function AddBusinessWizard({ embedded = false, admin = false, edi
   );
 
   const aside = (
-    <aside className="flex flex-col gap-4">
+    <aside className="flex flex-col gap-3 xl:sticky xl:top-20 xl:self-start">
       {(step === 0 || step === 4) && (
         <div className="flex flex-col gap-3 rounded-[16px] border border-[#dcdbd5] bg-white p-4">
           <div className="flex items-center justify-between"><p className="font-display text-[15px] font-semibold">Card preview</p><span className="font-eyebrow text-[10px] text-[#6e7079]">Live</span></div>
@@ -450,14 +471,21 @@ export default function AddBusinessWizard({ embedded = false, admin = false, edi
   return shell(
     <>
       <Stepper step={step} onSelect={editing ? goTo : undefined} embedded={embedded} />
-      <div className={cx("mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] gap-12 pt-2", embedded ? "pb-12 xl:grid-cols-[minmax(0,1fr)_320px]" : "px-4 pb-20 md:px-8 lg:grid-cols-[minmax(0,760px)_minmax(0,1fr)] lg:px-[72px]")}>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2"><p className="font-eyebrow text-[#002fa7]">Step {step + 1} of 5</p><h1 className="text-[28px] font-semibold leading-9 tracking-[-0.0294em] md:text-[34px] md:leading-[42px]">{title}</h1><p className="text-[16px] leading-6 text-[#4a4c55]">{subtitle}</p></div>
+      <div className={cx("mx-auto grid w-full max-w-[1440px] grid-cols-[minmax(0,1fr)] pt-2", embedded ? "gap-4 pb-12 xl:grid-cols-[minmax(0,1fr)_300px]" : "gap-12 px-4 pb-20 md:px-8 lg:grid-cols-[minmax(0,760px)_minmax(0,1fr)] lg:px-[72px]")}>
+        <div className={cx("flex flex-col", embedded ? "gap-4" : "gap-6")}>
+          {!embedded && <div className="flex flex-col gap-2"><p className="font-eyebrow text-[#002fa7]">Step {step + 1} of 5</p><h1 className="text-[28px] font-semibold leading-9 tracking-[-0.0294em] md:text-[34px] md:leading-[42px]">{title}</h1><p className="text-[16px] leading-6 text-[#4a4c55]">{subtitle}</p></div>}
           {savedNote && <p role="status" className="rounded-[10px] bg-[#e7f4e5] px-3.5 py-3 text-[14px] text-[#2b7a26]">{savedNote}</p>}
           {phase === "failed" && <p role="alert" className="flex items-start gap-2.5 rounded-[10px] bg-[#fce9e7] px-3.5 py-3 text-[14px] leading-5 text-[#b42318]"><AlertCircle size={18} className="mt-px shrink-0" aria-hidden="true" /><span><strong>{editing ? "Couldn’t save." : "Submission failed."}</strong> {failure} Your answers are still here.</span></p>}
 
-          <div className="flex flex-col gap-5 rounded-[20px] border border-[#dcdbd5] bg-white p-5 sm:p-8">
-            {step < 4 && <p className="text-[14px] leading-5 text-[#6e7079]"><span className="text-[#b42318]" aria-hidden="true">*</span> Required. Fields without a star are optional.</p>}
+          <div className={cx("flex flex-col border border-[#dcdbd5] bg-white", embedded ? "gap-4 rounded-[16px] p-4 sm:p-5" : "gap-5 rounded-[20px] p-5 sm:p-8")}>
+            {embedded && (
+              <div className="flex flex-col gap-1 border-b border-[#ecebe7] pb-4">
+                <span className="w-fit rounded-full bg-[#e6ebf7] px-2.5 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.06em] text-[#002fa7]">Step {step + 1} of 5</span>
+                <h1 className="mt-1 text-[20px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
+                <p className="text-[13px] leading-5 text-[#6e7079]">{subtitle}</p>
+              </div>
+            )}
+            {step < 4 && <p className={cx("leading-5 text-[#6e7079]", embedded ? "text-[12px]" : "text-[14px]")}><span className="text-[#b42318]" aria-hidden="true">*</span> Required. Fields without a star are optional.</p>}
 
             {step === 0 && <>
               <Field label="Business name" required error={errors.name}><input {...bind("name", { sanitize: (v) => clean.text(v, 100) })} maxLength={100} autoComplete="organization" placeholder="e.g. Nimbu Bakehouse" className={inputErr("name")} /></Field>

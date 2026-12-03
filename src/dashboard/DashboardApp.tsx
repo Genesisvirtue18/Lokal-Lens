@@ -256,7 +256,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
 
       {/* Main Responsive App Frame Container */}
       <div className="flex min-h-screen w-full">
-        {role === 'owner' && <OwnerSidebar active={ownerTab === 'form' && formEditId ? 'business' : ownerTab} onSelect={setOwnerTab} newLeads={ownerLeads.filter((lead) => lead.status === 'New').length} reviewCount={reviews.filter((review) => !review.reply).length} onAddBusiness={handleAddBusiness} onLogout={doLogout} />}
+        {role === 'owner' && <OwnerSidebar active={ownerTab === 'form' && formEditId ? 'business' : ownerTab} onSelect={setOwnerTab} newLeads={ownerLeads.filter((lead) => lead.status === 'New' && !lead.withdrawn).length} reviewCount={reviews.filter((review) => !review.reply).length} onAddBusiness={handleAddBusiness} onLogout={doLogout} />}
         {role === 'admin' && <AdminSidebar active={adminTab} onSelect={(tab) => { setAdminForm(null); setAdminTab(tab); }} waiting={pendingBusinesses.length + activeBusinesses.filter((business) => business.changes?.status === 'pending').length} reports={(adminStats?.openReports || 0) + (adminStats?.pendingClaims || 0)} messages={adminStats?.openMessages || 0} onLogout={doLogout} />}
       <div className="min-w-0 flex-1 bg-[#f1f1ee]">
         {/* Top App Bar Component */}
@@ -278,7 +278,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
         />
 
         {role === 'owner' && <OwnerTopBar user={ownerUser} tab={ownerTab} leads={ownerLeads} reviews={reviews} onGoReviews={() => setOwnerTab('reviews')} onOpenLead={(lead) => setSelectedLead(lead)} onGoLeads={() => setOwnerTab('leads')} onAccount={() => setOwnerTab('settings')} onLogout={doLogout} />}
-        {role === 'owner' && !loading && !loadError && <OwnerTabs active={ownerTab} onSelect={setOwnerTab} newLeads={ownerLeads.filter((lead) => lead.status === 'New').length} reviewCount={reviews.length} />}
+        {role === 'owner' && !loading && !loadError && <OwnerTabs active={ownerTab} onSelect={setOwnerTab} newLeads={ownerLeads.filter((lead) => lead.status === 'New' && !lead.withdrawn).length} reviewCount={reviews.filter((review) => !review.reply).length} />}
         {/* Dashboard Content per Role and Sub-Tab */}
         <div className="flex-1">
           {loading ? (
@@ -307,6 +307,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
           ) : role === 'owner' ? (
             ownerTab === 'business' ? (
               <OwnerDashboard
+                userName={ownerUser?.name}
                 businesses={activeBusinesses}
                 leads={ownerLeads}
                 reviews={reviews}
@@ -324,6 +325,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
             ) : ownerTab === 'leads' ? (
               <OwnerLeadsTab
                 leads={ownerLeads}
+                businesses={activeBusinesses}
                 onSelectLead={(l) => setSelectedLead(l)}
                 onBackToDashboard={() => setOwnerTab('business')}
                 onStatusChange={handleUpdateLeadStatus}
@@ -409,7 +411,7 @@ export default function DashboardApp({ role, initialTab }: DashboardAppProps) {
           onSelectOwnerTab={(t) => setOwnerTab(t)}
           onSelectAdminTab={(t) => setAdminTab(t)}
           leadsCount={ownerLeads.length}
-          newLeads={ownerLeads.filter((lead) => lead.status === 'New').length}
+          newLeads={ownerLeads.filter((lead) => lead.status === 'New' && !lead.withdrawn).length}
         />
       </div>
       </div>

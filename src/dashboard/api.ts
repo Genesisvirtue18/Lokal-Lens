@@ -204,7 +204,7 @@ export async function importBusinessesCsv(file: File): Promise<{ businesses: Bus
 }
 
 export type AnalyticsDay = { day: string; views: number; calls: number; whatsapp: number; directions: number; website: number; inquiries: number };
-export type Analytics = { days: number; series: AnalyticsDay[]; totals: AnalyticsDay; previous: AnalyticsDay; businesses: { id: string; name: string }[] };
+export type Analytics = { days: number; series: AnalyticsDay[]; totals: AnalyticsDay; previous: AnalyticsDay; top?: { id: string; name: string; views: number; actions: number }[]; businesses: { id: string; name: string }[] };
 export async function loadAnalytics(days: 7 | 30 | 90, businessId?: string): Promise<Analytics> { const params = new URLSearchParams({ days: String(days), ...(businessId ? { business: businessId } : {}) }); return request(`/owner/analytics?${params}`); }
 export async function replyToReview(businessId: string, reviewId: string, text: string) { const data = await request(`/owner/businesses/${businessId}/reviews/${reviewId}/reply`, { method: 'PUT', body: JSON.stringify({ text }) }); return data.reply as { text: string; createdAt: string }; }
 export async function removeReviewReply(businessId: string, reviewId: string) { await request(`/owner/businesses/${businessId}/reviews/${reviewId}/reply`, { method: 'DELETE' }); }
