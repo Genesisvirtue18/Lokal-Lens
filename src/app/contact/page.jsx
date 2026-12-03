@@ -22,7 +22,7 @@ const ways = [
 
 export default function ContactPage() {
   const schema = {
-    "@context": "https://schema.org", "@type": "Organization", name: "Lokal Lens", url: absoluteSiteUrl("/"),
+    "@context": "https://schema.org", "@type": "Organization", "@id": absoluteSiteUrl("/#organization"), name: "Lokal Lens", url: absoluteSiteUrl("/"),
     email: CONTACT.email, telephone: CONTACT.phone,
     address: { "@type": "PostalAddress", streetAddress: CONTACT.address.street, addressLocality: CONTACT.address.city, addressRegion: CONTACT.address.region, addressCountry: CONTACT.address.country },
     contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONTACT.email, telephone: CONTACT.phone, areaServed: "IN" },

@@ -1,0 +1,24 @@
+# Lokal Lens
+
+> Lokal Lens (https://lokallens.co, also written LokalLens) is a local business directory for India. People search businesses by category and city, then compare phone numbers, photos, opening hours, services, offers and customer reviews. Business owners add and manage their own listings.
+
+Lokal Lens is a website. It is not related to similarly named products such as a document scanning app or a tool for local government meetings.
+
+## What the site offers
+- Search local businesses by name, service, category and city across India.
+- A page for every business with contact buttons (call, WhatsApp, directions, inquiry), photos, services, opening hours, offers and reviews.
+- Listings are added by business owners. A new listing is reviewed by the Lokal Lens team before it goes live. A Verified badge means the owner confirmed their email and the team checked a GST number or an address proof.
+- Lokal Lens does not take bookings or payments. Customers contact the business directly.
+
+## Main pages
+- [All businesses](https://lokallens.co/directory): search and browse every listing.
+- [Categories](https://lokallens.co/categories): browse by category.
+- [Offers](https://lokallens.co/offers): current offers from local businesses.
+- [Get quotes](https://lokallens.co/quote): send one request to several businesses.
+- [About](https://lokallens.co/about): what Lokal Lens is, with answers to common questions.
+- [Contact](https://lokallens.co/contact): reach the team.
+- [Privacy](https://lokallens.co/privacy) and [Terms](https://lokallens.co/terms).
+
+## Contact
+- Email: contact@genesisvirtue.com
+- Based in Noida, Uttar Pradesh, India
