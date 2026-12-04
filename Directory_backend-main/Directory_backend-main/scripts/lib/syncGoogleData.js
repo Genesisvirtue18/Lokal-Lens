@@ -41,7 +41,7 @@ export function planForListing(truth, doc) {
   // Our extra area name is not part of Google's address, so it is taken off: the address then reads exactly like Google's.
   if (text(addr.locality) && text(truth.addressLine1)) { unset['address.locality'] = ''; if (!changed.address) note('address', `area "${addr.locality}" added by us`, '(taken off)'); }
 
-  if ((truth.workingHours || []).length && hoursKey(doc.workingHours) !== hoursKey(truth.workingHours)) { set.workingHours = truth.workingHours; note('workingHours', (doc.workingHours || []).length, truth.workingHours.length); }
+  if (hoursKey(doc.workingHours) !== hoursKey(truth.workingHours || [])) { set.workingHours = truth.workingHours || []; note('workingHours', (doc.workingHours || []).length, (truth.workingHours || []).length); }
   if (JSON.stringify(doc.services || []) !== JSON.stringify(truth.services || [])) { set.services = truth.services; note('services', (doc.services || []).length, truth.services.length); }
   if (itemsKey(doc.serviceItems) !== itemsKey(truth.serviceItems)) { set.serviceItems = truth.serviceItems; note('serviceItems', (doc.serviceItems || []).length, truth.serviceItems.length); }
   const gc = doc.googleCategories || {};
@@ -55,12 +55,20 @@ export function planForListing(truth, doc) {
 export async function syncGoogleData(truths, { apply = false, backup, log = () => {} } = {}) {
   const ids = [...new Set(truths.map((t) => t.googlePlaceId).filter(Boolean))];
   const docs = await Business.collection.find({ googlePlaceId: { $in: ids }, deletedAt: null }).toArray();
-  const byPlace = new Map(docs.map((d) => [d.googlePlaceId, d]));
-  const result = { truths: truths.length, found: 0, notOnSite: 0, listingsChanged: 0, alreadyExact: 0, fields: Object.fromEntries(FIELDS.map((f) => [f, 0])), written: 0 };
+  const byPlace = new Map();
+  for (const d of docs) byPlace.set(d.googlePlaceId, [...(byPlace.get(d.googlePlaceId) || []), d]);
+  const truthsAt = new Map();
+  for (const t of truths) truthsAt.set(t.googlePlaceId, (truthsAt.get(t.googlePlaceId) || 0) + 1);
+  const taken = new Set();
+  const result = { truths: truths.length, found: 0, notOnSite: 0, ambiguous: 0, listingsChanged: 0, alreadyExact: 0, fields: Object.fromEntries(FIELDS.map((f) => [f, 0])), written: 0 };
   const ops = [], touched = [], examples = {};
   for (const truth of truths) {
-    const doc = byPlace.get(truth.googlePlaceId);
-    if (!doc) { result.notOnSite += 1; continue; }
+    // Matched by Google Place ID, and by name when one place has several listings. A renamed listing still matches when it is the only one on that place.
+    const candidates = byPlace.get(truth.googlePlaceId) || [];
+    let doc = candidates.find((d) => !taken.has(String(d._id)) && norm(d.name) === norm(truth.name));
+    if (!doc && candidates.length === 1 && truthsAt.get(truth.googlePlaceId) === 1 && !taken.has(String(candidates[0]._id))) doc = candidates[0];
+    if (!doc) { result[candidates.length ? 'ambiguous' : 'notOnSite'] += 1; continue; }
+    taken.add(String(doc._id));
     result.found += 1;
     const { set, unset, changed } = planForListing(truth, doc);
     const fields = Object.keys(changed);

@@ -32,7 +32,7 @@ try {
     console.log(`Backup of ${docs.length} listings saved to ${path}`);
   };
   const r = await syncGoogleData(truths, { apply, backup, log: console.log });
-  console.log(`In the file: ${r.truths} · found on this site: ${r.found} · not on this site: ${r.notOnSite} · already exact: ${r.alreadyExact} · to change: ${r.listingsChanged}`);
+  console.log(`In the file: ${r.truths} · found on this site: ${r.found} · not on this site: ${r.notOnSite} · place found but several listings and no name match: ${r.ambiguous} · already exact: ${r.alreadyExact} · to change: ${r.listingsChanged}`);
   console.log(apply ? `Done: ${r.written} listings updated.` : 'Preview only. Add --apply to do it.');
 } catch (error) {
   console.error('Failed:', error.message.replace(/mongodb(?:\+srv)?:\/\/[^\s]+/g, '[redacted URI]'));
