@@ -196,6 +196,9 @@ export const businessList = () => async (req,res,next) => { try {
       : { rankScore: -1, trustRank: -1, averageRating: -1, reviewCount: -1, photoRank: -1, _id: 1 };
   const pipeline = [
     { $match: filter },
+    // The big fields are cut down before sorting: with hundreds of services per listing the sort would run out of memory.
+    { $addFields: { serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
+    { $project: { serviceItems: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, rejectionReason: 0 } },
     { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'categoryDoc', pipeline: [{ $project: { name: 1, slug: 1 } }] } },
     { $addFields: { premiumActive: premiumActiveExpr(now) } },
     { $addFields: {
@@ -206,11 +209,10 @@ export const businessList = () => async (req,res,next) => { try {
       category: { $arrayElemAt: ['$categoryDoc', 0] },
     } },
     { $sort: orderBy },
-    { $addFields: { serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
     { $project: { serviceItems: 0, owner: 0, rejectionReason: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, categoryDoc: 0, premiumActive: 0, rankScore: 0, trustRank: 0, photoRank: 0 } },
     { $facet: { items: [{ $skip: (q.page - 1) * q.limit }, { $limit: q.limit }], count: [{ $count: 'totalItems' }] } },
   ];
-  const [result = { items: [], count: [] }] = await Business.aggregate(pipeline);
+  const [result = { items: [], count: [] }] = await Business.aggregate(pipeline).allowDiskUse(true);
   const totalItems = result.count[0]?.totalItems || 0;
   sendSuccess(res, 'Businesses retrieved successfully', { items: result.items.map(publicListing), pagination: { page: q.page, limit: q.limit, totalItems, totalPages: Math.ceil(totalItems / q.limit), hasNextPage: q.page * q.limit < totalItems, hasPreviousPage: q.page > 1 } });
 }catch(e){next(e);} };
