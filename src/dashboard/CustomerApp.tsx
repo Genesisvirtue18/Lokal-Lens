@@ -397,7 +397,6 @@ export default function CustomerApp() {
               );
             })}
             <p className="px-2.5 pb-1 pt-4 font-eyebrow text-[#6e7079]">Discover</p>
-            <Link href="/directory" className={linkClass}><Search size={17} />Browse directory</Link>
             <Link href="/offers" className={linkClass}><MapPin size={17} />Offers near you</Link>
           </nav>
           <div className="shrink-0 border-t border-[#dcdbd5] p-2.5">
