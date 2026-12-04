@@ -7,6 +7,8 @@ import { Lead } from '../models/Lead.js';
 import { EVENT_FIELDS, bump } from '../models/BusinessDailyStat.js';
 import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
+// A list answer carries only the first services of each business (cards show two or three). The business page has all of them.
+const LIST_SERVICES = 12;
 const pageResult = async (Model, filter, req, message, select, sort = { name: 1, _id: 1 }, populate, collation) => { const { page, limit } = req.validated.query; let find = Model.find(filter).select(select || '').sort(sort).skip((page - 1) * limit).limit(limit); let count = Model.countDocuments(filter); if (populate) find = find.populate(populate); if (collation) { find = find.collation(collation); count = count.collation(collation); } const [items, totalItems] = await Promise.all([find.lean(), count]); return { items, pagination: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit), hasNextPage: page * limit < totalItems, hasPreviousPage: page > 1 } }; };
 const standardizeReviewStats = item => {
   if (!item?.reviews?.length) return { ...item, averageRating: Number(item.averageRating || 0), reviewCount: Number(item.reviewCount || 0) };
@@ -159,7 +161,8 @@ export const businessList = () => async (req,res,next) => { try {
     const pipeline = [
       { $geoNear: { near: { type: 'Point', coordinates: [q.lng, q.lat] }, key: 'location', distanceField: 'distanceMeters', maxDistance: q.radiusMeters, spherical: true, query: filter } },
       { $addFields: { hasGooglePlaceId: { $or: [{ $ne: [{ $ifNull: ['$googleBusinessProfileLocation', ''] }, ''] }, { $and: [{ $ne: [{ $ifNull: ['$googlePlaceId', ''] }, ''] }, { $ne: ['$googlePlaceVerificationStatus', 'mismatch'] }] }] } } },
-      { $project: { owner: 0, rejectionReason: 0, googlePlaceId: 0, googlePlaceVerificationStatus: 0, googleBusinessProfileLocation: 0, googleBusinessProfileTitle: 0, googleBusinessProfileLinkedAt: 0, reviews: 0 } },
+      { $addFields: { serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
+      { $project: { serviceItems: 0, owner: 0, rejectionReason: 0, googlePlaceId: 0, googlePlaceVerificationStatus: 0, googleBusinessProfileLocation: 0, googleBusinessProfileTitle: 0, googleBusinessProfileLinkedAt: 0, reviews: 0 } },
     ];
     if (q.openNow !== undefined) {
       let nearby = (await Business.aggregate(pipeline)).map(item => ({ ...item, isOpenNow: businessIsOpenNow(item) })).filter(item => item.isOpenNow === (q.openNow === 'true'));
@@ -180,7 +183,7 @@ export const businessList = () => async (req,res,next) => { try {
     return sendSuccess(res, 'Nearby businesses retrieved successfully', { items, pagination: { page: q.page, limit: q.limit, totalItems, totalPages: Math.ceil(totalItems / q.limit), hasNextPage: q.page * q.limit < totalItems, hasPreviousPage: q.page > 1 } });
   }
   if (q.openNow !== undefined) {
-    const matching = (await Business.find(filter).select('-owner -rejectionReason -reviews -kycDocuments -msmeNumber').populate('category', 'name slug').sort(q.sort === 'rating' ? { averageRating: -1, reviewCount: -1, _id: 1 } : q.sort === 'newest' ? { createdAt: -1, _id: 1 } : { averageRating: -1, reviewCount: -1, _id: 1 }).limit(800).lean())
+    const matching = (await Business.find(filter).select('-owner -rejectionReason -reviews -kycDocuments -msmeNumber -serviceItems').slice('services', LIST_SERVICES).populate('category', 'name slug').sort(q.sort === 'rating' ? { averageRating: -1, reviewCount: -1, _id: 1 } : q.sort === 'newest' ? { createdAt: -1, _id: 1 } : { averageRating: -1, reviewCount: -1, _id: 1 }).limit(800).lean())
       .map(item => ({ ...item, isOpenNow: businessIsOpenNow(item) })).filter(item => item.isOpenNow === (q.openNow === 'true'));
     const totalItems = matching.length;
     const items = matching.slice((q.page - 1) * q.limit, q.page * q.limit).map(publicListing);
@@ -203,7 +206,8 @@ export const businessList = () => async (req,res,next) => { try {
       category: { $arrayElemAt: ['$categoryDoc', 0] },
     } },
     { $sort: orderBy },
-    { $project: { owner: 0, rejectionReason: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, categoryDoc: 0, premiumActive: 0, rankScore: 0, trustRank: 0, photoRank: 0 } },
+    { $addFields: { serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
+    { $project: { serviceItems: 0, owner: 0, rejectionReason: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, categoryDoc: 0, premiumActive: 0, rankScore: 0, trustRank: 0, photoRank: 0 } },
     { $facet: { items: [{ $skip: (q.page - 1) * q.limit }, { $limit: q.limit }], count: [{ $count: 'totalItems' }] } },
   ];
   const [result = { items: [], count: [] }] = await Business.aggregate(pipeline);

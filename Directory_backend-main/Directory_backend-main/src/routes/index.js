@@ -60,7 +60,7 @@ export const ownerBusinessBody = businessBody.omit({ reviews: true, slug: true, 
   services: z.array(z.string().trim().min(1).max(150)).min(1, 'Select at least one service'),
   address: z.object({ addressLine1: z.string().trim().min(1).max(250), addressLine2: z.string().max(250).optional(), landmark: z.string().max(150).optional(), city: z.string().trim().min(1).max(120), locality: z.string().max(120).optional(), state: z.string().trim().min(1).max(120), postalCode: z.string().max(20).optional(), country: z.string().length(2).optional() }),
   secondaryCategories: z.array(objectId).max(9, 'Choose at most 9 additional categories').optional(),
-  serviceItems: z.array(z.object({ name: z.string().trim().min(1).max(150), description: z.string().trim().max(300).optional(), priceFrom: z.coerce.number().min(0).max(100000000).optional(), priceTo: z.coerce.number().min(0).max(100000000).optional(), unit: z.string().trim().max(30).optional() })).max(100).optional(),
+  serviceItems: z.array(z.object({ name: z.string().trim().min(1).max(150), description: z.string().trim().max(300).optional(), priceFrom: z.coerce.number().min(0).max(100000000).optional(), priceTo: z.coerce.number().min(0).max(100000000).optional(), unit: z.string().trim().max(30).optional() })).max(500).optional(),
   serviceMode: z.enum(['visit', 'travel', 'both']).optional(),
   specialHours: z.array(z.object({ label: z.string().trim().min(1).max(120), date: z.string().trim().max(20).optional(), isClosed: z.boolean().optional(), opens: z.string().optional(), closes: z.string().optional() })).max(30).optional(),
   tagline: z.string().trim().max(160).optional(),
@@ -87,7 +87,7 @@ const ownerBusinessUpdateBody = ownerBusinessBody.partial().extend({
   phone: z.union([z.string().regex(/^[1-9]\d{9}$/), z.literal('')]).optional(),
   alternatePhone: z.union([z.string().regex(/^[1-9]\d{9}$/), z.literal('')]).optional(),
   whatsapp: z.union([z.string().regex(/^[1-9]\d{9}$/), z.literal('')]).optional(),
-  services: z.array(z.string().trim().min(1).max(150)).max(100).optional(),
+  services: z.array(z.string().trim().min(1).max(150)).max(500).optional(),
 });
 
 export function apiRouter(config, databaseState, { placesService: injectedPlacesService } = {}) {

@@ -151,7 +151,7 @@ export function checkService(draft, existing) {
   if (from !== null && (!Number.isFinite(from) || from <= 0)) return "Price must be more than ₹0 — or leave it empty.";
   if (to !== null && from === null) return "Add the starting price too, or clear “Up to”.";
   if (to !== null && to <= from) return "“Up to” must be more than the starting price.";
-  if (existing.length >= 100) return "You can add up to 100 services.";
+  if (existing.length >= 500) return "You can add up to 500 services.";
   return "";
 }
 

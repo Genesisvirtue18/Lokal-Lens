@@ -131,6 +131,8 @@ const businessSchema = new Schema({
   businessType: { type: String, enum: ['shop', 'service_provider', 'restaurant', 'manufacturer', 'wholesaler', 'online', 'clinic', 'institute', 'other'] },
   contactPerson: contactPersonSchema,
   landline: { type: String, trim: true, maxlength: 20, match: /^[0-9+\-\s()]{6,20}$/ },
+  // The category names exactly as the Google Business Profile shows them (main one first). Our own categories above are what search and city pages use.
+  googleCategories: { primary: { type: String, trim: true, maxlength: 120 }, additional: { type: [{ type: String, trim: true, maxlength: 120 }], default: undefined } },
   tollFree: { type: String, trim: true, maxlength: 20, match: /^[0-9+\-\s()]{6,20}$/ },
   gstNumber: { type: String, trim: true, uppercase: true, match: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/ },
   msmeNumber: { type: String, trim: true, uppercase: true, maxlength: 30 },

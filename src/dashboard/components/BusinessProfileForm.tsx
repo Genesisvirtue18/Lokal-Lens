@@ -362,7 +362,7 @@ export const BusinessProfileForm = ({ businessId, onClose, onSaved, adminOptions
               {(primary?.children?.length ?? 0) > 0 && <Field label="Sub-category" hint="Optional. Narrow down your main category."><select value={data.subcategory} onChange={event => set('subcategory', event.target.value)} className={inputClass()}><option value="">None</option>{primary?.children?.map(child => <option key={child._id} value={child._id}>{child.name}</option>)}</select></Field>}
             </>)}
             {section('Additional categories', <Field label="Also list my business under" hint="Optional. Add up to 9 more categories so customers can find you in related searches."><Combo multi max={9} options={additionalOptions} selected={data.secondaryCategories} placeholder="Search and add categories" onChange={value => set('secondaryCategories', value)} /></Field>)}
-            {section('Services', <Field label="What do you offer?" required error={errors.services} hint="Add each service separately. Customers search by these."><TagInput value={data.services} onChange={value => set('services', value)} suggestions={serviceSuggestions} max={100} placeholder="Type a service and press Enter" /></Field>)}
+            {section('Services', <Field label="What do you offer?" required error={errors.services} hint="Add each service separately. Customers search by these."><TagInput value={data.services} onChange={value => set('services', value)} suggestions={serviceSuggestions} max={500} placeholder="Type a service and press Enter" /></Field>)}
           </>}
 
           {step === 2 && <>
