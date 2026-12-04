@@ -304,7 +304,7 @@ test('listings of a plan go to one owner account, by brand, and listings with an
   }
 });
 
-test('the Google sync makes a listing carry exactly what Google has, once, and leaves our own categories and city alone', { timeout: 180000 }, async () => {
+test('the Google sync makes a listing carry exactly what Google has, once, and leaves our own categories alone', { timeout: 180000 }, async () => {
   const mongo = await MongoMemoryServer.create();
   try {
     await connectDatabase(mongo.getUri('googlesync'));
@@ -318,7 +318,7 @@ test('the Google sync makes a listing carry exactly what Google has, once, and l
     const many = Array.from({ length: 270 }, (_, i) => `Service number ${i + 1} in Hyderabad`);
     const truth = [{
       googlePlaceId: 'place-1', name: 'Exact Google Title | Branch', description: 'Exactly what Google says.', phone: '098765 43210', morePhones: ['+91 70929 55500'], website: 'https://example.com/',
-      addressLine1: 'Plot 1, Hitech City Rd, Madhapur', postalCode: '500081',
+      addressLine1: 'Plot 1, Hitech City Rd, Madhapur', city: 'Madhapur', state: 'Telangana', postalCode: '500081',
       workingHours: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => day === 'sunday' ? { day, isClosed: true } : { day, isClosed: false, opens: '09:00', closes: '20:00', breakStart: '13:00', breakEnd: '16:00' }),
       services: many, serviceItems: many.map((name) => ({ name })), googleCategories: { primary: 'Ophthalmologist', additional: ['Lasik surgeon', 'Eye Care Clinic'] },
     }, { googlePlaceId: 'not-on-this-site', name: 'x' }];
@@ -334,7 +334,8 @@ test('the Google sync makes a listing carry exactly what Google has, once, and l
     assert.equal(after.services[269], 'Service number 270 in Hyderabad');
     assert.equal(after.address.addressLine1, 'Plot 1, Hitech City Rd, Madhapur');
     assert.equal(after.address.locality, undefined, 'the area name that the address line already says is not repeated');
-    assert.equal(after.address.city, 'Hyderabad', 'our city stays');
+    assert.equal(after.address.city, 'Madhapur', 'the city is the one Google writes');
+    assert.equal(after.address.state, 'Telangana');
     assert.equal(String(after.category), String(health._id)); assert.deepEqual(after.subcategories.map(String), [String(eye._id)]);
     assert.equal(after.workingHours.find((h) => h.day === 'monday').breakStart, '13:00', 'a two-shift day keeps its break');
     assert.equal(after.workingHours.find((h) => h.day === 'sunday').isClosed, true);

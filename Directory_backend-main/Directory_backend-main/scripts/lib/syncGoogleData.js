@@ -35,6 +35,9 @@ export function planForListing(truth, doc) {
   const addr = doc.address || {};
   if (text(truth.addressLine1) && text(addr.addressLine1) !== truth.addressLine1) { set['address.addressLine1'] = truth.addressLine1; note('address', addr.addressLine1, truth.addressLine1); }
   if (text(truth.postalCode) && text(addr.postalCode) !== truth.postalCode) { set['address.postalCode'] = truth.postalCode; if (!changed.address) note('address', addr.postalCode, truth.postalCode); }
+  // City and state as Google writes them. Only a difference in capital letters, or a state written in another script (the same state), is left alone.
+  if (text(truth.city) && text(addr.city).toLowerCase() !== truth.city.toLowerCase()) { set['address.city'] = truth.city; note('address', `city ${addr.city}`, `city ${truth.city}`); }
+  if (/^[ -~]+$/.test(text(truth.state)) && text(addr.state).toLowerCase() !== truth.state.toLowerCase()) { set['address.state'] = truth.state; if (!changed.address) note('address', `state ${addr.state}`, `state ${truth.state}`); }
   // Our extra area name is not part of Google's address, so it is taken off: the address then reads exactly like Google's.
   if (text(addr.locality) && text(truth.addressLine1)) { unset['address.locality'] = ''; if (!changed.address) note('address', `area "${addr.locality}" added by us`, '(taken off)'); }
 
