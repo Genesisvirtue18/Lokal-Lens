@@ -194,26 +194,33 @@ export const businessList = () => async (req,res,next) => { try {
   const orderBy = q.sort === 'rating' ? { averageRating: -1, reviewCount: -1, _id: 1 }
     : q.sort === 'newest' ? { createdAt: -1, _id: 1 }
       : { rankScore: -1, trustRank: -1, averageRating: -1, reviewCount: -1, photoRank: -1, _id: 1 };
-  const pipeline = [
+  // Step 1 ranks listings using only small values (a listing can carry hundreds of services, and sorting whole listings runs out of memory).
+  const rankPipeline = [
     { $match: filter },
-    // The big fields are cut down before sorting: with hundreds of services per listing the sort would run out of memory.
-    { $addFields: { serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
-    { $project: { serviceItems: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, rejectionReason: 0 } },
     { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'categoryDoc', pipeline: [{ $project: { name: 1, slug: 1 } }] } },
     { $addFields: { premiumActive: premiumActiveExpr(now) } },
     { $addFields: {
       rankScore: { $add: [{ $cond: ['$premiumActive', 400, 0] }, tokens.length ? relevanceExpr(tokens, q.q.trim()) : 0] },
       trustRank: { $add: [{ $cond: [{ $eq: ['$verificationStatus', 'verified'] }, 2, 0] }, { $cond: [{ $eq: ['$kycStatus', 'verified'] }, 1, 0] }] },
       photoRank: { $min: [{ $ifNull: ['$photoCount', 0] }, 5] },
-      isFeatured: '$premiumActive',
-      category: { $arrayElemAt: ['$categoryDoc', 0] },
     } },
+    { $project: { rankScore: 1, trustRank: 1, photoRank: 1, averageRating: 1, reviewCount: 1, createdAt: 1 } },
     { $sort: orderBy },
-    { $project: { serviceItems: 0, owner: 0, rejectionReason: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, categoryDoc: 0, premiumActive: 0, rankScore: 0, trustRank: 0, photoRank: 0 } },
-    { $facet: { items: [{ $skip: (q.page - 1) * q.limit }, { $limit: q.limit }], count: [{ $count: 'totalItems' }] } },
+    { $facet: { items: [{ $skip: (q.page - 1) * q.limit }, { $limit: q.limit }, { $project: { _id: 1 } }], count: [{ $count: 'totalItems' }] } },
   ];
-  const [result = { items: [], count: [] }] = await Business.aggregate(pipeline).allowDiskUse(true);
-  const totalItems = result.count[0]?.totalItems || 0;
+  const [ranked = { items: [], count: [] }] = await Business.aggregate(rankPipeline).allowDiskUse(true);
+  const totalItems = ranked.count[0]?.totalItems || 0;
+  // Step 2 loads only the listings of this page, and cuts the big fields.
+  const ids = ranked.items.map(item => item._id);
+  const pageDocs = ids.length ? await Business.aggregate([
+    { $match: { _id: { $in: ids } } },
+    { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'categoryDoc', pipeline: [{ $project: { name: 1, slug: 1 } }] } },
+    { $addFields: { premiumActive: premiumActiveExpr(now) } },
+    { $addFields: { isFeatured: '$premiumActive', category: { $arrayElemAt: ['$categoryDoc', 0] }, serviceCount: { $size: { $ifNull: ['$services', []] } }, services: { $slice: [{ $ifNull: ['$services', []] }, LIST_SERVICES] } } },
+    { $project: { serviceItems: 0, owner: 0, rejectionReason: 0, reviews: 0, kycDocuments: 0, msmeNumber: 0, categoryDoc: 0, premiumActive: 0 } },
+  ]) : [];
+  const byId = new Map(pageDocs.map(item => [String(item._id), item]));
+  const result = { items: ids.map(id => byId.get(String(id))).filter(Boolean) };
   sendSuccess(res, 'Businesses retrieved successfully', { items: result.items.map(publicListing), pagination: { page: q.page, limit: q.limit, totalItems, totalPages: Math.ceil(totalItems / q.limit), hasNextPage: q.page * q.limit < totalItems, hasPreviousPage: q.page > 1 } });
 }catch(e){next(e);} };
 export const businessBySlug = () => async (req,res,next) => { try { const identifier=req.params.slug; const identityFilter=mongoose.isValidObjectId(identifier)?{_id:identifier}:{slug:identifier}; const item=await Business.findOne({...identityFilter,listingStatus:'published',deletedAt:null}).select('-owner -rejectionReason -kycDocuments -msmeNumber').populate('category','name slug').populate('subcategories','name slug').populate('secondaryCategories','name slug').lean(); if(!item) throw new AppError('Business not found',404); item.leadCount=await Lead.countDocuments({business:item._id}); sendSuccess(res,'Business retrieved successfully',{item:publicListing(item)}); }catch(e){next(e);} };
