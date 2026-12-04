@@ -22,3 +22,4 @@ backups/
 # local copies made by scripts/seed-taxonomy.js
 categories-backup-*.json
 import-log-*.json
+sync-backup-*.json

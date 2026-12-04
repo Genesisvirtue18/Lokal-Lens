@@ -15,6 +15,7 @@ import { importGoogleData } from '../../scripts/lib/googleImport.js';
 import { importListings } from '../../scripts/lib/listingImport.js';
 import { fixListingCategories } from '../../scripts/lib/fixCategories.js';
 import { assignByPlan } from '../../scripts/lib/assignByPlan.js';
+import { syncGoogleData } from '../../scripts/lib/syncGoogleData.js';
 import bcrypt from 'bcryptjs';
 const bcryptCompare = (plain, hash) => bcrypt.compare(plain, hash);
 
@@ -297,6 +298,51 @@ test('listings of a plan go to one owner account, by brand, and listings with an
     assert.equal(again.passwordSet, false, 'an existing account keeps its password unless asked');
     assert.equal((await assignByPlan(plan, { ...options, apply: true })).assigned, 0, 'running it again changes nothing');
     await assert.rejects(() => assignByPlan(plan, { email: 'someone@example.com', name: 'x', brand: 'apollo' }).then(() => User.updateOne({ email: 'someone@example.com' }, { role: 'customer' })).then(() => assignByPlan(plan, { email: 'someone@example.com', name: 'x', brand: 'apollo' })), /already exists as/);
+  } finally {
+    await disconnectDatabase();
+    await mongo.stop();
+  }
+});
+
+test('the Google sync makes a listing carry exactly what Google has, once, and leaves our own categories and city alone', { timeout: 180000 }, async () => {
+  const mongo = await MongoMemoryServer.create();
+  try {
+    await connectDatabase(mongo.getUri('googlesync'));
+    const health = await Category.create({ name: 'Healthcare', slug: 'healthcare' });
+    const eye = await Category.create({ name: 'Eye care', slug: 'eye-care', parentCategory: health._id });
+    const listing = await Business.create({
+      name: 'Old Name', slug: 'old-name', category: health._id, subcategories: [eye._id], listingStatus: 'published', phone: '9876543210', googlePlaceId: 'place-1', description: 'old text',
+      services: ['Cataract surgery'], address: { addressLine1: 'Sector 5', locality: 'Madhapur', city: 'Hyderabad', state: 'Telangana', postalCode: '500081', country: 'IN' },
+      workingHours: [{ day: 'monday', isClosed: false, opens: '09:00', closes: '18:00' }],
+    });
+    const many = Array.from({ length: 270 }, (_, i) => `Service number ${i + 1} in Hyderabad`);
+    const truth = [{
+      googlePlaceId: 'place-1', name: 'Exact Google Title | Branch', description: 'Exactly what Google says.', phone: '098765 43210', morePhones: ['+91 70929 55500'], website: 'https://example.com/',
+      addressLine1: 'Plot 1, Hitech City Rd, Madhapur', postalCode: '500081',
+      workingHours: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => day === 'sunday' ? { day, isClosed: true } : { day, isClosed: false, opens: '09:00', closes: '20:00', breakStart: '13:00', breakEnd: '16:00' }),
+      services: many, serviceItems: many.map((name) => ({ name })), googleCategories: { primary: 'Ophthalmologist', additional: ['Lasik surgeon', 'Eye Care Clinic'] },
+    }, { googlePlaceId: 'not-on-this-site', name: 'x' }];
+    const preview = await syncGoogleData(truth);
+    assert.equal(preview.found, 1); assert.equal(preview.notOnSite, 1); assert.equal(preview.listingsChanged, 1);
+    assert.equal((await Business.findById(listing._id).lean()).name, 'Old Name', 'a preview changes nothing');
+    const done = await syncGoogleData(truth, { apply: true, backup: async (docs) => assert.equal(docs.length, 1) });
+    assert.equal(done.written, 1);
+    const after = await Business.findById(listing._id).lean();
+    assert.equal(after.name, 'Exact Google Title | Branch');
+    assert.equal(after.description, 'Exactly what Google says.');
+    assert.equal(after.services.length, 270, 'every service is kept, none cut or renamed');
+    assert.equal(after.services[269], 'Service number 270 in Hyderabad');
+    assert.equal(after.address.addressLine1, 'Plot 1, Hitech City Rd, Madhapur');
+    assert.equal(after.address.locality, undefined, 'the area name that the address line already says is not repeated');
+    assert.equal(after.address.city, 'Hyderabad', 'our city stays');
+    assert.equal(String(after.category), String(health._id)); assert.deepEqual(after.subcategories.map(String), [String(eye._id)]);
+    assert.equal(after.workingHours.find((h) => h.day === 'monday').breakStart, '13:00', 'a two-shift day keeps its break');
+    assert.equal(after.workingHours.find((h) => h.day === 'sunday').isClosed, true);
+    assert.equal(after.phone, '9876543210', 'the same number written another way is not changed');
+    assert.equal(after.alternatePhone, '7092955500');
+    assert.deepEqual(after.googleCategories, { primary: 'Ophthalmologist', additional: ['Lasik surgeon', 'Eye Care Clinic'] });
+    const again = await syncGoogleData(truth, { apply: true });
+    assert.equal(again.listingsChanged, 0); assert.equal(again.alreadyExact, 1);
   } finally {
     await disconnectDatabase();
     await mongo.stop();
